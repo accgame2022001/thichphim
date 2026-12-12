@@ -1358,7 +1358,7 @@ export default function AdminPage() {
                           </div>
                           <div className="min-w-[220px] flex-1">
                             <label className="mb-1 block text-[11px] text-gray-400">
-                              Link video Rumble, Embed URL hoặc mã <iframe>
+                              Link video Rumble, Embed URL hoặc mã {"<iframe>"}
                             </label>
                             <input
                               type="text"
