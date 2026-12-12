@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Edit3,
+  FileSpreadsheet,
   Film,
   FolderPlus,
   Layers,
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { exportCatalogToExcel } from "@/lib/excelExport";
 import { CategoryItem, Episode, RumbleVideoItem, SectionType, Series } from "@/types/video";
 
 interface LookedUpVideo extends RumbleVideoItem {

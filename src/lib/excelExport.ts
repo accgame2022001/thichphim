@@ -368,7 +368,7 @@ export function exportCatalogToExcel(
     },
   ]);
 
-  const blob = new Blob([bytes.buffer as ArrayBuffer], {
+  const blob = new Blob([bytes as unknown as BlobPart], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
   const url = URL.createObjectURL(blob);
