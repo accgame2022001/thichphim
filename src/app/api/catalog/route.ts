@@ -1,0 +1,306 @@
+import { NextRequest, NextResponse } from "next/server";
+import { formatViews, readCatalog, slugify, writeCatalog } from "@/lib/catalog";
+import { Episode, SectionType, Series } from "@/types/video";
+
+function checkAdminAuth(req: NextRequest): boolean {
+  const expected = process.env.ADMIN_PASSWORD || "admin123";
+  return req.headers.get("x-admin-password") === expected;
+}
+
+function getLatestEpLabel(episodes: Episode[]): string | undefined {
+  if (!episodes.length) return undefined;
+  const maxEp = episodes.reduce((acc, cur) =>
+    cur.episodeNumber > acc.episodeNumber ? cur : acc
+  );
+  return `Tập ${maxEp.episodeNumber}`;
+}
+
+export async function GET() {
+  const catalog = await readCatalog();
+  return NextResponse.json({ series: catalog });
+}
+
+export async function POST(req: NextRequest) {
+  if (!checkAdminAuth(req)) {
+    return NextResponse.json({ error: "Sai mật khẩu quản trị" }, { status: 401 });
+  }
+
+  const body = await req.json();
+  const {
+    mode,
+    seriesId,
+    newSeriesTitle,
+    category = "Huyền Huyễn",
+    posterUrl,
+    bannerUrl,
+    description,
+    rating = 4.9,
+    views = 0,
+    section = "latest",
+    episodeNumber = 1,
+    episodeTitle,
+    rumbleId,
+    embedUrl,
+    watchUrl,
+    durationSec,
+  } = body as {
+    mode?: "create_series" | "add_episode";
+    seriesId?: string;
+    newSeriesTitle?: string;
+    category?: string;
+    posterUrl?: string;
+    bannerUrl?: string;
+    description?: string;
+    rating?: number;
+    views?: number;
+    section?: SectionType;
+    episodeNumber?: number;
+    episodeTitle?: string;
+    rumbleId?: string;
+    embedUrl?: string;
+    watchUrl?: string;
+    durationSec?: number;
+  };
+
+  const catalog = await readCatalog();
+  const now = new Date().toISOString();
+
+  // Tạo phim mới thủ công (không bắt buộc có tập ngay)
+  if (mode === "create_series") {
+    const title = (newSeriesTitle || "").trim();
+    if (!title) {
+      return NextResponse.json({ error: "Vui lòng nhập tên phim" }, { status: 400 });
+    }
+    const baseSlug = slugify(title) || `series-${Date.now()}`;
+    const slug = catalog.some((s) => s.slug === baseSlug)
+      ? `${baseSlug}-${Date.now().toString().slice(-4)}`
+      : baseSlug;
+    const safeViews = Math.max(0, Math.floor(Number(views) || 0));
+
+    const created: Series = {
+      id: `ser-${Date.now()}`,
+      slug,
+      title,
+      category,
+      rating: Number(rating) || 4.9,
+      views: safeViews,
+      viewsLabel: formatViews(safeViews),
+      timeLabel: "Mới hôm nay",
+      posterUrl:
+        posterUrl?.trim() ||
+        "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=600&h=900&fit=crop",
+      bannerUrl: bannerUrl?.trim() || posterUrl?.trim(),
+      section,
+      description: description?.trim(),
+      episodes: [],
+      updatedAt: now,
+    };
+    catalog.unshift(created);
+    await writeCatalog(catalog);
+    return NextResponse.json({ ok: true, series: catalog });
+  }
+
+  // Thêm tập mới (yêu cầu embedUrl)
+  if (!embedUrl?.trim()) {
+    return NextResponse.json({ error: "Thiếu Rumble Embed URL" }, { status: 400 });
+  }
+
+  const newEpisode: Episode = {
+    id: `ep-${Date.now()}`,
+    episodeNumber: Number(episodeNumber) || 1,
+    title: episodeTitle?.trim() || `Tập ${Number(episodeNumber) || 1}`,
+    rumbleId: rumbleId || "rumble",
+    embedUrl: embedUrl.trim(),
+    watchUrl,
+    durationSec,
+    addedAt: now,
+  };
+
+  if (seriesId) {
+    const idx = catalog.findIndex((s) => s.id === seriesId);
+    if (idx === -1) {
+      return NextResponse.json({ error: "Không tìm thấy phim" }, { status: 404 });
+    }
+    catalog[idx].episodes.push(newEpisode);
+    catalog[idx].episodes.sort((a, b) => a.episodeNumber - b.episodeNumber);
+    catalog[idx].latestEpisodeLabel = getLatestEpLabel(catalog[idx].episodes);
+    catalog[idx].timeLabel = "Vừa cập nhật";
+    catalog[idx].updatedAt = now;
+    if (section) {
+      catalog[idx].section = section;
+    }
+    const [updatedItem] = catalog.splice(idx, 1);
+    catalog.unshift(updatedItem);
+  } else {
+    const title = newSeriesTitle?.trim() || newEpisode.title;
+    const baseSlug = slugify(title) || `series-${Date.now()}`;
+    const slug = catalog.some((s) => s.slug === baseSlug)
+      ? `${baseSlug}-${Date.now().toString().slice(-4)}`
+      : baseSlug;
+
+    const newSeries: Series = {
+      id: `ser-${Date.now()}`,
+      slug,
+      title,
+      category,
+      rating: Number(rating) || 4.9,
+      views: Math.max(0, Math.floor(Number(views) || 0)),
+      viewsLabel: formatViews(views || 0),
+      timeLabel: "Mới hôm nay",
+      posterUrl:
+        posterUrl?.trim() ||
+        "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=600&h=900&fit=crop",
+      bannerUrl: bannerUrl?.trim() || posterUrl?.trim(),
+      section,
+      latestEpisodeLabel: `Tập ${newEpisode.episodeNumber}`,
+      description: description?.trim(),
+      episodes: [newEpisode],
+      updatedAt: now,
+    };
+    catalog.unshift(newSeries);
+  }
+
+  await writeCatalog(catalog);
+  return NextResponse.json({ ok: true, series: catalog });
+}
+
+export async function PUT(req: NextRequest) {
+  if (!checkAdminAuth(req)) {
+    return NextResponse.json({ error: "Sai mật khẩu quản trị" }, { status: 401 });
+  }
+
+  const body = await req.json();
+  const { action } = body as { action?: "update_series" | "update_episode" };
+  const catalog = await readCatalog();
+  const now = new Date().toISOString();
+
+  if (action === "update_series") {
+    const {
+      seriesId,
+      title,
+      category,
+      section,
+      posterUrl,
+      bannerUrl,
+      description,
+      rating,
+      views,
+      latestEpisodeLabel,
+    } = body as {
+      seriesId: string;
+      title?: string;
+      category?: string;
+      section?: SectionType;
+      posterUrl?: string;
+      bannerUrl?: string;
+      description?: string;
+      rating?: number;
+      views?: number;
+      latestEpisodeLabel?: string;
+    };
+
+    const idx = catalog.findIndex((s) => s.id === seriesId);
+    if (idx === -1) {
+      return NextResponse.json({ error: "Không tìm thấy phim" }, { status: 404 });
+    }
+
+    const cur = catalog[idx];
+    const nextViews =
+      typeof views === "number" && Number.isFinite(views)
+        ? Math.max(0, Math.floor(views))
+        : cur.views;
+
+    catalog[idx] = {
+      ...cur,
+      title: title?.trim() || cur.title,
+      category: category || cur.category,
+      section: section || cur.section,
+      posterUrl: posterUrl?.trim() || cur.posterUrl,
+      bannerUrl: bannerUrl?.trim() ?? cur.bannerUrl,
+      description: description !== undefined ? description : cur.description,
+      rating: typeof rating === "number" ? rating : cur.rating,
+      views: nextViews,
+      viewsLabel: formatViews(nextViews),
+      latestEpisodeLabel:
+        latestEpisodeLabel !== undefined ? latestEpisodeLabel : cur.latestEpisodeLabel,
+      updatedAt: now,
+    };
+
+    await writeCatalog(catalog);
+    return NextResponse.json({ ok: true, series: catalog });
+  }
+
+  if (action === "update_episode") {
+    const { seriesId, episodeId, episodeNumber, title, embedUrl, watchUrl } = body as {
+      seriesId: string;
+      episodeId: string;
+      episodeNumber?: number;
+      title?: string;
+      embedUrl?: string;
+      watchUrl?: string;
+    };
+
+    const idx = catalog.findIndex((s) => s.id === seriesId);
+    if (idx === -1) {
+      return NextResponse.json({ error: "Không tìm thấy phim" }, { status: 404 });
+    }
+
+    const epIdx = catalog[idx].episodes.findIndex((e) => e.id === episodeId);
+    if (epIdx === -1) {
+      return NextResponse.json({ error: "Không tìm thấy tập phim" }, { status: 404 });
+    }
+
+    const curEp = catalog[idx].episodes[epIdx];
+    catalog[idx].episodes[epIdx] = {
+      ...curEp,
+      episodeNumber:
+        typeof episodeNumber === "number" && episodeNumber > 0
+          ? episodeNumber
+          : curEp.episodeNumber,
+      title: title?.trim() || curEp.title,
+      embedUrl: embedUrl?.trim() || curEp.embedUrl,
+      watchUrl: watchUrl !== undefined ? watchUrl : curEp.watchUrl,
+    };
+
+    catalog[idx].episodes.sort((a, b) => a.episodeNumber - b.episodeNumber);
+    catalog[idx].latestEpisodeLabel = getLatestEpLabel(catalog[idx].episodes);
+    catalog[idx].updatedAt = now;
+
+    await writeCatalog(catalog);
+    return NextResponse.json({ ok: true, series: catalog });
+  }
+
+  return NextResponse.json({ error: "Hành động không hợp lệ" }, { status: 400 });
+}
+
+export async function DELETE(req: NextRequest) {
+  if (!checkAdminAuth(req)) {
+    return NextResponse.json({ error: "Sai mật khẩu quản trị" }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(req.url);
+  const seriesId = searchParams.get("seriesId");
+  const episodeId = searchParams.get("episodeId");
+
+  if (!seriesId) {
+    return NextResponse.json({ error: "Thiếu seriesId" }, { status: 400 });
+  }
+
+  let catalog = await readCatalog();
+  if (episodeId) {
+    catalog = catalog.map((s) => {
+      if (s.id !== seriesId) return s;
+      const eps = s.episodes.filter((e) => e.id !== episodeId);
+      return {
+        ...s,
+        episodes: eps,
+        latestEpisodeLabel: getLatestEpLabel(eps),
+      };
+    });
+  } else {
+    catalog = catalog.filter((s) => s.id !== seriesId);
+  }
+
+  await writeCatalog(catalog);
+  return NextResponse.json({ ok: true, series: catalog });
+}

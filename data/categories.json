@@ -1,0 +1,27 @@
+[
+  {
+    "id": "cat-huyen-huyen",
+    "name": "Huyền Huyễn",
+    "slug": "huyen-huyen"
+  },
+  {
+    "id": "cat-co-trang",
+    "name": "Cổ Trang",
+    "slug": "co-trang"
+  },
+  {
+    "id": "cat-hien-dai",
+    "name": "Hiện Đại",
+    "slug": "hien-dai"
+  },
+  {
+    "id": "cat-tien-hiep",
+    "name": "Tiên Hiệp",
+    "slug": "tien-hiep"
+  },
+  {
+    "id": "cat-kiem-hiep",
+    "name": "Kiếm Hiệp",
+    "slug": "kiem-hiep"
+  }
+]
