@@ -75,6 +75,7 @@ export default function AdminPage() {
   // --- TAB 2: QUẢN LÝ PHIM & TỪNG TẬP + PHÂN TRANG ---
   const [movieSearch, setMovieSearch] = useState("");
   const [moviesPage, setMoviesPage] = useState(1);
+  const [syncingViews, setSyncingViews] = useState(false);
   const [showCreateSeries, setShowCreateSeries] = useState(false);
   const [createForm, setCreateForm] = useState({
     title: "",
@@ -302,6 +303,43 @@ export default function AdminPage() {
       setErrorMsg(err instanceof Error ? err.message : "Lỗi lưu video");
     } finally {
       setSaving(false);
+    }
+  }
+
+  function handleExportExcel() {
+    clearAlerts();
+    try {
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      exportCatalogToExcel(catalog, categories, origin);
+      setStatusMsg(
+        `Đã xuất file Excel (${catalog.length} bộ phim, ${catalog.reduce((s, p) => s + p.episodes.length, 0)} tập)!`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Xuất file Excel thất bại");
+    }
+  }
+
+  async function handleSyncAllViews() {
+    clearAlerts();
+    setSyncingViews(true);
+    try {
+      const res = await fetch("/api/views", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ syncAll: true }),
+      });
+      const data = await safeJson(res);
+      if (!res.ok) throw new Error(data.error || "Đồng bộ lượt xem thất bại");
+      if (Array.isArray(data.series)) {
+        setCatalog(data.series);
+      }
+      setStatusMsg(
+        `Đã đồng bộ và cộng dồn lượt xem từ Rumble (${data.syncedEpisodes || 0} tập)!`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Lỗi đồng bộ lượt xem");
+    } finally {
+      setSyncingViews(false);
     }
   }
 
@@ -978,14 +1016,33 @@ export default function AdminPage() {
                 />
               </div>
 
-              <button
-                type="button"
-                onClick={() => setShowCreateSeries((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-4 py-2 text-xs font-bold text-white hover:bg-rose-400"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Thêm phim mới</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportExcel}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/20 px-4 py-2 text-xs font-bold text-emerald-300 ring-1 ring-emerald-500/40 hover:bg-emerald-500/30"
+                >
+                  <FileSpreadsheet className="h-4 w-4" />
+                  <span>Xuất Excel (.xlsx)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSyncAllViews}
+                  disabled={syncingViews}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500/20 px-4 py-2 text-xs font-bold text-amber-300 ring-1 ring-amber-500/40 hover:bg-amber-500/30 disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-4 w-4 ${syncingViews ? "animate-spin" : ""}`} />
+                  <span>{syncingViews ? "Đang đồng bộ..." : "Đồng bộ view Rumble"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCreateSeries((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-4 py-2 text-xs font-bold text-white hover:bg-rose-400"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Thêm phim mới</span>
+                </button>
+              </div>
             </div>
 
             {showCreateSeries && (

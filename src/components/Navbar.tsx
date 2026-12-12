@@ -2,8 +2,8 @@
 
 import { Menu, Search, X } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { FormEvent, MouseEvent, useState } from "react";
 
 interface NavbarProps {
   searchQuery: string;
@@ -20,9 +20,17 @@ const NAV_LINKS = [
   { label: "Luận Đạo", href: "/#luan-dao" },
 ];
 
-export function ThichPhimLogo() {
+export function ThichPhimLogo({
+  onReset,
+}: {
+  onReset?: (e: MouseEvent<HTMLAnchorElement>) => void;
+}) {
   return (
-    <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
+    <Link
+      href="/"
+      onClick={onReset}
+      className="flex items-center gap-2.5 shrink-0 group"
+    >
       <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-500 via-red-500 to-amber-500 shadow-lg shadow-rose-500/25 transition group-hover:scale-105">
         <svg
           viewBox="0 0 24 24"
@@ -54,7 +62,34 @@ export default function Navbar({
   navigateOnSearch = false,
 }: NavbarProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  function handleNavClick(e: MouseEvent<HTMLAnchorElement>, href: string) {
+    setMobileOpen(false);
+    onSearchChange("");
+
+    if (pathname === "/") {
+      e.preventDefault();
+      if (href === "/") {
+        window.history.replaceState(null, "", "/");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      if (href.startsWith("/#")) {
+        const hash = href.slice(2);
+        window.history.replaceState(null, "", `/#${hash}`);
+        setTimeout(() => {
+          const el = document.getElementById(hash);
+          if (el) {
+            el.scrollIntoView({ behavior: "smooth", block: "start" });
+          } else {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }
+        }, 60);
+      }
+    }
+  }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -67,13 +102,14 @@ export default function Navbar({
     <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0b0e13]/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
         <div className="flex items-center gap-6">
-          <ThichPhimLogo />
+          <ThichPhimLogo onReset={(e) => handleNavClick(e, "/")} />
 
           <nav className="hidden items-center gap-5 text-sm font-medium text-gray-300 lg:flex">
             {NAV_LINKS.map((item, idx) => (
               <Link
                 key={item.label}
                 href={item.href}
+                onClick={(e) => handleNavClick(e, item.href)}
                 className={
                   idx === 0
                     ? "text-amber-400 transition hover:text-amber-300"
@@ -94,8 +130,23 @@ export default function Navbar({
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Tìm tên phim, thể loại..."
-              className="h-9 w-full rounded-full bg-[#161b22] pl-9 pr-4 text-sm text-gray-100 placeholder-gray-400 outline-none ring-1 ring-white/10 focus:ring-rose-400/60"
+              className="h-9 w-full rounded-full bg-[#161b22] pl-9 pr-8 text-sm text-gray-100 placeholder-gray-400 outline-none ring-1 ring-white/10 focus:ring-rose-400/60"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSearchChange("");
+                  if (pathname === "/" && window.location.search) {
+                    window.history.replaceState(null, "", "/");
+                  }
+                }}
+                aria-label="Xóa tìm kiếm"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </form>
 
           <button
@@ -116,7 +167,7 @@ export default function Navbar({
               <Link
                 key={item.label}
                 href={item.href}
-                onClick={() => setMobileOpen(false)}
+                onClick={(e) => handleNavClick(e, item.href)}
                 className="rounded-full bg-white/5 px-3 py-1.5 text-xs font-medium text-gray-200 hover:bg-amber-500 hover:text-black"
               >
                 {item.label}

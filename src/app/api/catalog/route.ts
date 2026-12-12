@@ -111,6 +111,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Thiếu Rumble Embed URL" }, { status: 400 });
     }
 
+    let resolvedEpViews = Math.max(0, Math.floor(Number(views) || 0));
+    if (resolvedEpViews === 0) {
+      const fetched = await fetchRumbleViews(watchUrl || embedUrl.trim());
+      if (typeof fetched === "number" && Number.isFinite(fetched) && fetched > 0) {
+        resolvedEpViews = fetched;
+      }
+    }
+
     const newEpisode: Episode = {
       id: `ep-${Date.now()}`,
       episodeNumber: Number(episodeNumber) || 1,
@@ -119,6 +127,7 @@ export async function POST(req: NextRequest) {
       embedUrl: embedUrl.trim(),
       watchUrl,
       durationSec,
+      views: resolvedEpViews,
       addedAt: now,
     };
 
@@ -132,6 +141,14 @@ export async function POST(req: NextRequest) {
       catalog[idx].latestEpisodeLabel = getLatestEpLabel(catalog[idx].episodes);
       catalog[idx].timeLabel = "Vừa cập nhật";
       catalog[idx].updatedAt = now;
+      const sumEpViews = catalog[idx].episodes.reduce(
+        (acc, ep) => acc + Math.max(0, Number(ep.views) || 0),
+        0
+      );
+      if (sumEpViews > 0) {
+        catalog[idx].views = Math.max(sumEpViews, catalog[idx].views || 0);
+        catalog[idx].viewsLabel = formatViews(catalog[idx].views);
+      }
       if (section) {
         catalog[idx].section = section;
       }
@@ -150,8 +167,8 @@ export async function POST(req: NextRequest) {
         title,
         category,
         rating: Number(rating) || 4.9,
-        views: Math.max(0, Math.floor(Number(views) || 0)),
-        viewsLabel: formatViews(views || 0),
+        views: resolvedEpViews,
+        viewsLabel: formatViews(resolvedEpViews),
         timeLabel: "Mới hôm nay",
         posterUrl:
           posterUrl?.trim() ||

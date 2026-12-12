@@ -19,6 +19,7 @@ export interface Episode {
   embedUrl: string;
   watchUrl?: string;
   durationSec?: number;
+  views?: number;
   addedAt: string;
 }
 

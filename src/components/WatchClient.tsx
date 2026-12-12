@@ -72,7 +72,11 @@ export default function WatchClient({
     fetch("/api/views", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slug: series.slug, watchUrl: activeEp?.watchUrl }),
+      body: JSON.stringify({
+        slug: series.slug,
+        watchUrl: activeEp?.watchUrl,
+        embedUrl: activeEp?.embedUrl,
+      }),
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -541,7 +545,7 @@ export default function WatchClient({
                         {item.title}
                       </p>
                       <p className="text-xs text-gray-400">
-                        {formatViewCount(item.views)}
+                        {formatViewCount(item.id === series.id ? views : item.views)}
                       </p>
                     </div>
                   </Link>

@@ -110,7 +110,7 @@ function MovieGridSection({
       : "grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4";
 
   return (
-    <section id={id} className="space-y-4">
+    <section id={id} className="scroll-mt-20 space-y-4">
       <div className="flex items-center justify-between border-l-4 border-rose-500 pl-3">
         <h2 className="text-lg font-bold text-white sm:text-xl">{title}</h2>
         {items.length > 4 && (
@@ -243,7 +243,10 @@ export default function HomeClient({
             </p>
             <button
               type="button"
-              onClick={() => setSearchQuery("")}
+              onClick={() => {
+                setSearchQuery("");
+                window.history.replaceState(null, "", "/");
+              }}
               className="rounded-full bg-white/10 px-3 py-1 text-xs text-gray-200 hover:bg-white/20"
             >
               Xóa tìm kiếm

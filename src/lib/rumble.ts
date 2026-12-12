@@ -82,15 +82,18 @@ const BROWSER_HEADERS = {
 
 function parseViewsFromHtml(html: string): number | null {
   const patterns = [
-    /"userInteractionCount"\s*:\s*"?([\d,]+)"?/i,
-    /"views"\s*:\s*"?([\d,]+)"?/i,
-    />\s*([\d,]+)\s*(?:Views|views)\s*</,
+    /"userInteractionCount"\s*:\s*"?([\d,.]+)"?/i,
+    /"viewCount"\s*:\s*"?([\d,.]+)"?/i,
+    /"view_count"\s*:\s*"?([\d,.]+)"?/i,
+    /"views"\s*:\s*"?([\d,.]+)"?/i,
+    /data-views=["']([\d,.]+)["']/i,
+    />\s*([\d,.]+)\s*(?:Views|views|lượt xem)\s*</i,
   ];
   for (const re of patterns) {
     const m = html.match(re);
     if (m?.[1]) {
-      const n = Number(m[1].replace(/,/g, ""));
-      if (Number.isFinite(n)) return n;
+      const n = Number(m[1].replace(/[,.]/g, ""));
+      if (Number.isFinite(n) && n >= 0) return n;
     }
   }
   return null;
@@ -108,6 +111,32 @@ function extractCanonicalWatchUrl(html: string): string | null {
 export async function fetchRumbleViews(url: string): Promise<number | null> {
   if (!url || !url.includes("rumble.com/")) return null;
   try {
+    // Nếu là link /embed/<id>/, thử gọi embedJS trước
+    const embedIdMatch = url.match(/\/embed\/(?:[a-z0-9]+\.)?([a-zA-Z0-9]+)/i);
+    if (embedIdMatch?.[1]) {
+      try {
+        const jsRes = await fetch(
+          `https://rumble.com/embedJS/u3/?request=video&ver=2&v=${encodeURIComponent(embedIdMatch[1])}`,
+          { headers: BROWSER_HEADERS, cache: "no-store" }
+        );
+        if (jsRes.ok) {
+          const jsText = await jsRes.text();
+          const fromJs = parseViewsFromHtml(jsText);
+          if (fromJs !== null) return fromJs;
+          const watchFromJs = extractCanonicalWatchUrl(jsText);
+          if (watchFromJs) {
+            const wRes = await fetch(watchFromJs, { headers: BROWSER_HEADERS, cache: "no-store" });
+            if (wRes.ok) {
+              const v = parseViewsFromHtml(await wRes.text());
+              if (v !== null) return v;
+            }
+          }
+        }
+      } catch {
+        // ignore and fallback
+      }
+    }
+
     const res = await fetch(url, { headers: BROWSER_HEADERS, cache: "no-store" });
     if (!res.ok) return null;
     const html = await res.text();
