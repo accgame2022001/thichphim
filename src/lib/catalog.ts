@@ -5,7 +5,7 @@ import { CategoryItem, Series } from "@/types/video";
 const CATALOG_PATH = path.join(process.cwd(), "data", "catalog.json");
 const CATEGORIES_PATH = path.join(process.cwd(), "data", "categories.json");
 
-const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || "";
+const KV_URL = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || "").replace(/\/+$/, "");
 const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || "";
 
 const DEFAULT_CATEGORIES: CategoryItem[] = [
@@ -37,7 +37,8 @@ async function kvGet<T>(key: string): Promise<T | null> {
     if (!res.ok) return null;
     const data = (await res.json()) as { result?: string | null };
     if (!data.result) return null;
-    return JSON.parse(data.result) as T;
+    const parsed = JSON.parse(data.result);
+    return (typeof parsed === "string" ? JSON.parse(parsed) : parsed) as T;
   } catch {
     return null;
   }
@@ -46,13 +47,13 @@ async function kvGet<T>(key: string): Promise<T | null> {
 async function kvSet(key: string, value: unknown): Promise<boolean> {
   if (!KV_URL || !KV_TOKEN) return false;
   try {
-    const res = await fetch(`${KV_URL}/set/${encodeURIComponent(key)}`, {
+    const res = await fetch(`${KV_URL}`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${KV_TOKEN}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(JSON.stringify(value)),
+      body: JSON.stringify(["SET", key, JSON.stringify(value)]),
     });
     return res.ok;
   } catch {
@@ -101,10 +102,21 @@ export async function writeCatalog(seriesList: Series[]): Promise<void> {
   if (KV_URL && KV_TOKEN) {
     const saved = await kvSet("thichphim:catalog", normalized);
     if (saved) return;
+    throw new Error("Không ghi được dữ liệu lên Upstash Redis / Vercel KV. Hãy kiểm tra lại KV_REST_API_URL và KV_REST_API_TOKEN.");
   }
 
-  await fs.mkdir(path.dirname(CATALOG_PATH), { recursive: true });
-  await fs.writeFile(CATALOG_PATH, JSON.stringify(normalized, null, 2), "utf-8");
+  try {
+    await fs.mkdir(path.dirname(CATALOG_PATH), { recursive: true });
+    await fs.writeFile(CATALOG_PATH, JSON.stringify(normalized, null, 2), "utf-8");
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code === "EROFS" || code === "EACCES" || code === "EPERM") {
+      throw new Error(
+        "Vercel không cho ghi trực tiếp vào file JSON. Hãy vào Vercel → Storage → kết nối Upstash Redis (KV_REST_API_URL & KV_REST_API_TOKEN) rồi Redeploy!"
+      );
+    }
+    throw err;
+  }
 }
 
 export async function readCategories(): Promise<CategoryItem[]> {
@@ -124,10 +136,21 @@ export async function writeCategories(categories: CategoryItem[]): Promise<void>
   if (KV_URL && KV_TOKEN) {
     const saved = await kvSet("thichphim:categories", categories);
     if (saved) return;
+    throw new Error("Không ghi được danh mục lên Upstash Redis / Vercel KV.");
   }
 
-  await fs.mkdir(path.dirname(CATEGORIES_PATH), { recursive: true });
-  await fs.writeFile(CATEGORIES_PATH, JSON.stringify(categories, null, 2), "utf-8");
+  try {
+    await fs.mkdir(path.dirname(CATEGORIES_PATH), { recursive: true });
+    await fs.writeFile(CATEGORIES_PATH, JSON.stringify(categories, null, 2), "utf-8");
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code === "EROFS" || code === "EACCES" || code === "EPERM") {
+      throw new Error(
+        "Vercel không cho ghi trực tiếp vào file JSON. Hãy kết nối Upstash Redis trong Vercel Storage rồi Redeploy!"
+      );
+    }
+    throw err;
+  }
 }
 
 export function slugify(text: string): string {

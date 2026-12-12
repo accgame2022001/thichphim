@@ -29,6 +29,16 @@ interface LookedUpVideo extends RumbleVideoItem {
   suggestedEpisodeNumber?: number;
 }
 
+async function safeJson(res: Response) {
+  const text = await res.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { error: text.slice(0, 180) };
+  }
+}
+
 const MOVIES_PER_PAGE = 6;
 const SCANNED_PER_PAGE = 6;
 
@@ -125,8 +135,8 @@ export default function AdminPage() {
       fetch("/api/catalog"),
       fetch("/api/categories"),
     ]);
-    const catData = await catRes.json();
-    const catgData = await catgRes.json();
+    const catData = await safeJson(catRes);
+    const catgData = await safeJson(catgRes);
     setCatalog(catData.series || []);
     const list: CategoryItem[] = catgData.categories || [];
     setCategories(list);
@@ -186,7 +196,7 @@ export default function AdminPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ input: finalVideo.watchUrl }),
         });
-        const data = await res.json();
+        const data = await safeJson(res);
         if (!res.ok) {
           setErrorMsg(data.error || "Không lấy được Embed URL cho video này.");
           return;
@@ -222,7 +232,7 @@ export default function AdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ channelUrl, page: channelPage }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || "Quét kênh Rumble thất bại");
       setScannedVideos(data.videos || []);
       setScannedPage(1);
@@ -243,7 +253,7 @@ export default function AdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ input: rumbleInput }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || "Không nhận diện được link Rumble");
       await applySelectedVideo(data.video);
       setStatusMsg(`Đã lấy được video: "${data.video.title}". Kiểm tra thông tin bên dưới rồi bấm Lưu.`);
@@ -282,7 +292,7 @@ export default function AdminPage() {
           views: (selectedVideo as LookedUpVideo & { views?: number }).views || 0,
         }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || "Lưu thất bại");
       setCatalog(data.series || []);
       setSelectedVideo(null);
@@ -314,7 +324,7 @@ export default function AdminPage() {
         views: Number(createForm.views),
       }),
     });
-    const data = await res.json();
+    const data = await safeJson(res);
     if (!res.ok) {
       setErrorMsg(data.error || "Tạo phim thất bại");
       return;
@@ -356,7 +366,7 @@ export default function AdminPage() {
         views: Number(editingSeries.views),
       }),
     });
-    const data = await res.json();
+    const data = await safeJson(res);
     if (!res.ok) {
       setErrorMsg(data.error || "Cập nhật phim thất bại");
       return;
@@ -368,17 +378,21 @@ export default function AdminPage() {
 
   async function handleDeleteSeries(seriesId: string) {
     clearAlerts();
-    const res = await fetch(`/api/catalog?seriesId=${encodeURIComponent(seriesId)}`, {
-      method: "DELETE",
-      headers: { "x-admin-password": adminPassword },
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setErrorMsg(data.error || "Xóa thất bại");
-      return;
+    try {
+      const res = await fetch(`/api/catalog?seriesId=${encodeURIComponent(seriesId)}`, {
+        method: "DELETE",
+        headers: { "x-admin-password": adminPassword },
+      });
+      const data = await safeJson(res);
+      if (!res.ok) {
+        setErrorMsg(data.error || "Xóa thất bại");
+        return;
+      }
+      setCatalog(data.series || []);
+      setStatusMsg("Đã xóa phim khỏi danh sách.");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Lỗi xóa phim");
     }
-    setCatalog(data.series || []);
-    setStatusMsg("Đã xóa phim khỏi danh sách.");
   }
 
   async function handleAddManualEpisode(seriesId: string) {
@@ -397,7 +411,7 @@ export default function AdminPage() {
         embedUrl: newManualEp.embedUrl,
       }),
     });
-    const data = await res.json();
+    const data = await safeJson(res);
     if (!res.ok) {
       setErrorMsg(data.error || "Thêm tập thất bại");
       return;
@@ -429,7 +443,7 @@ export default function AdminPage() {
         embedUrl: editingEpisode.ep.embedUrl,
       }),
     });
-    const data = await res.json();
+    const data = await safeJson(res);
     if (!res.ok) {
       setErrorMsg(data.error || "Cập nhật tập thất bại");
       return;
@@ -448,7 +462,7 @@ export default function AdminPage() {
         headers: { "x-admin-password": adminPassword },
       }
     );
-    const data = await res.json();
+    const data = await safeJson(res);
     if (!res.ok) {
       setErrorMsg(data.error || "Xóa tập thất bại");
       return;
@@ -467,7 +481,7 @@ export default function AdminPage() {
       },
       body: JSON.stringify({ name: newCatName }),
     });
-    const data = await res.json();
+    const data = await safeJson(res);
     if (!res.ok) {
       setErrorMsg(data.error || "Thêm danh mục thất bại");
       return;
@@ -488,7 +502,7 @@ export default function AdminPage() {
       },
       body: JSON.stringify({ id: editingCat.id, name: editingCat.name }),
     });
-    const data = await res.json();
+    const data = await safeJson(res);
     if (!res.ok) {
       setErrorMsg(data.error || "Cập nhật danh mục thất bại");
       return;
@@ -505,7 +519,7 @@ export default function AdminPage() {
       method: "DELETE",
       headers: { "x-admin-password": adminPassword },
     });
-    const data = await res.json();
+    const data = await safeJson(res);
     if (!res.ok) {
       setErrorMsg(data.error || "Xóa danh mục thất bại");
       return;
