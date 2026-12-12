@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { formatViews, readCatalog, slugify, writeCatalog } from "@/lib/catalog";
+import { fetchRumbleViews } from "@/lib/rumble";
 import { Episode, SectionType, Series } from "@/types/video";
 
 function checkAdminAuth(req: NextRequest): boolean {
