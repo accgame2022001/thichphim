@@ -10,8 +10,14 @@ export interface ExcelSheet {
 }
 
 function sanitizeXmlText(val: string): string {
-  return val
-    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "")
+  let cleaned = "";
+  for (let i = 0; i < val.length; i++) {
+    const c = val.charCodeAt(i);
+    if (c === 9 || c === 10 || c === 13 || c >= 32) {
+      cleaned += val[i];
+    }
+  }
+  return cleaned
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -368,7 +374,7 @@ export function exportCatalogToExcel(
     },
   ]);
 
-  const blob = new Blob([bytes as unknown as BlobPart], {
+  const blob = new Blob([new Uint8Array(bytes)], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
   const url = URL.createObjectURL(blob);
