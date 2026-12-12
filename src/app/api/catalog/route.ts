@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { formatViews, readCatalog, slugify, writeCatalog } from "@/lib/catalog";
-import { fetchRumbleViews } from "@/lib/rumble";
+import { fetchRumbleViews, parseRumbleInput, resolveRumbleMetadata } from "@/lib/rumble";
 import { Episode, SectionType, Series } from "@/types/video";
 
 function checkAdminAuth(req: NextRequest): boolean {
@@ -14,6 +14,48 @@ function getLatestEpLabel(episodes: Episode[]): string | undefined {
     cur.episodeNumber > acc.episodeNumber ? cur : acc
   );
   return `Tập ${maxEp.episodeNumber}`;
+}
+
+async function normalizeRumbleEpisodeInput(
+  rawInput: string,
+  existingWatchUrl?: string,
+  existingRumbleId?: string
+): Promise<{
+  embedUrl: string;
+  watchUrl?: string;
+  rumbleId: string;
+  durationSec?: number;
+  views?: number;
+}> {
+  const trimmed = rawInput.trim();
+  const parsed = parseRumbleInput(trimmed);
+  if (!parsed) {
+    return {
+      embedUrl: trimmed,
+      watchUrl: existingWatchUrl,
+      rumbleId: existingRumbleId || "rumble",
+    };
+  }
+  if (parsed.isDirectEmbed && parsed.embedUrl) {
+    return {
+      embedUrl: parsed.embedUrl,
+      watchUrl: existingWatchUrl,
+      rumbleId: parsed.rumbleId || existingRumbleId || "rumble",
+    };
+  }
+  const meta = await resolveRumbleMetadata(parsed);
+  if (!meta.embedUrl) {
+    throw new Error(
+      "Không tự động lấy được Embed URL từ link Rumble này. Hãy copy mã <iframe> hoặc link /embed/... từ Rumble Studio."
+    );
+  }
+  return {
+    embedUrl: meta.embedUrl,
+    watchUrl: meta.watchUrl || existingWatchUrl || parsed.watchUrl,
+    rumbleId: meta.id || parsed.rumbleId || existingRumbleId || "rumble",
+    durationSec: meta.durationSec || undefined,
+    views: meta.views || undefined,
+  };
 }
 
 export async function GET() {
@@ -109,12 +151,21 @@ export async function POST(req: NextRequest) {
     }
 
     if (!embedUrl?.trim()) {
-      return NextResponse.json({ error: "Thiếu Rumble Embed URL" }, { status: 400 });
+      return NextResponse.json({ error: "Thiếu Link video hoặc Rumble Embed URL" }, { status: 400 });
     }
 
-    let resolvedEpViews = Math.max(0, Math.floor(Number(views) || 0));
+    const normalized = await normalizeRumbleEpisodeInput(
+      embedUrl.trim(),
+      watchUrl,
+      rumbleId
+    );
+
+    let resolvedEpViews = Math.max(
+      0,
+      Math.floor(Number(views) || Number(normalized.views) || 0)
+    );
     if (resolvedEpViews === 0) {
-      const fetched = await fetchRumbleViews(watchUrl || embedUrl.trim());
+      const fetched = await fetchRumbleViews(normalized.watchUrl || normalized.embedUrl);
       if (typeof fetched === "number" && Number.isFinite(fetched) && fetched > 0) {
         resolvedEpViews = fetched;
       }
@@ -124,10 +175,10 @@ export async function POST(req: NextRequest) {
       id: `ep-${Date.now()}`,
       episodeNumber: Number(episodeNumber) || 1,
       title: episodeTitle?.trim() || `Tập ${Number(episodeNumber) || 1}`,
-      rumbleId: rumbleId || "rumble",
-      embedUrl: embedUrl.trim(),
-      watchUrl,
-      durationSec,
+      rumbleId: normalized.rumbleId || rumbleId || "rumble",
+      embedUrl: normalized.embedUrl,
+      watchUrl: normalized.watchUrl || watchUrl,
+      durationSec: durationSec || normalized.durationSec,
       views: resolvedEpViews,
       addedAt: now,
     };
@@ -282,6 +333,25 @@ export async function PUT(req: NextRequest) {
       }
 
       const curEp = catalog[idx].episodes[epIdx];
+      let nextEmbedUrl = curEp.embedUrl;
+      let nextWatchUrl = watchUrl !== undefined ? watchUrl : curEp.watchUrl;
+      let nextRumbleId = curEp.rumbleId;
+      let nextEpViews = curEp.views;
+
+      if (embedUrl?.trim()) {
+        const normalized = await normalizeRumbleEpisodeInput(
+          embedUrl.trim(),
+          nextWatchUrl,
+          curEp.rumbleId
+        );
+        nextEmbedUrl = normalized.embedUrl;
+        nextWatchUrl = normalized.watchUrl || nextWatchUrl;
+        nextRumbleId = normalized.rumbleId || nextRumbleId;
+        if (normalized.views && normalized.views > (nextEpViews || 0)) {
+          nextEpViews = normalized.views;
+        }
+      }
+
       catalog[idx].episodes[epIdx] = {
         ...curEp,
         episodeNumber:
@@ -289,8 +359,10 @@ export async function PUT(req: NextRequest) {
             ? episodeNumber
             : curEp.episodeNumber,
         title: title?.trim() || curEp.title,
-        embedUrl: embedUrl?.trim() || curEp.embedUrl,
-        watchUrl: watchUrl !== undefined ? watchUrl : curEp.watchUrl,
+        rumbleId: nextRumbleId,
+        embedUrl: nextEmbedUrl,
+        watchUrl: nextWatchUrl,
+        views: nextEpViews,
       };
 
       catalog[idx].episodes.sort((a, b) => a.episodeNumber - b.episodeNumber);
