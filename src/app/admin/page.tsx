@@ -18,6 +18,7 @@ import {
   Save,
   Search,
   Trash2,
+  Upload,
   Video,
   X,
 } from "lucide-react";
@@ -39,6 +40,40 @@ async function safeJson(res: Response) {
   } catch {
     return { error: text.slice(0, 180) };
   }
+}
+
+
+async function compressImageFile(file: File, maxWidth = 480): Promise<string> {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Vui lòng chọn tệp hình ảnh (JPG, PNG, WebP...)");
+  }
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Không đọc được file ảnh"));
+    reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error("File ảnh không hợp lệ"));
+    el.src = dataUrl;
+  });
+
+  const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+  const w = Math.max(1, Math.round(img.width * scale));
+  const h = Math.max(1, Math.round(img.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return dataUrl;
+  ctx.drawImage(img, 0, 0, w, h);
+
+  const webp = canvas.toDataURL("image/webp", 0.82);
+  if (webp.startsWith("data:image/webp")) return webp;
+  return canvas.toDataURL("image/jpeg", 0.84);
 }
 
 const MOVIES_PER_PAGE = 6;
@@ -305,6 +340,27 @@ export default function AdminPage() {
       setErrorMsg(err instanceof Error ? err.message : "Lỗi lưu video");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleLocalPosterUpload(
+    file: File | undefined,
+    target: "create" | "edit"
+  ) {
+    if (!file) return;
+    clearAlerts();
+    try {
+      const dataUrl = await compressImageFile(file);
+      if (target === "create") {
+        setCreateForm((prev) => ({ ...prev, posterUrl: dataUrl }));
+      } else {
+        setEditingSeries((prev) =>
+          prev ? { ...prev, posterUrl: dataUrl, bannerUrl: dataUrl } : prev
+        );
+      }
+      setStatusMsg("Đã tải ảnh bìa từ máy lên! Nhớ bấm Lưu/Cập nhật phim.");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Lỗi tải ảnh từ máy");
     }
   }
 
@@ -1091,13 +1147,36 @@ export default function AdminPage() {
                     <option value="huyen-huyen">Huyền Huyễn</option>
                     <option value="co-trang">Cổ Trang</option>
                   </select>
-                  <input
-                    type="text"
-                    value={createForm.posterUrl}
-                    onChange={(e) => setCreateForm({ ...createForm, posterUrl: e.target.value })}
-                    placeholder="Link ảnh bìa Poster URL..."
-                    className="h-10 rounded-xl bg-[#0b0e13] px-3 text-sm text-white ring-1 ring-white/10"
-                  />
+                  <div className="flex items-center gap-2">
+                    {createForm.posterUrl && (
+                      <img
+                        src={createForm.posterUrl}
+                        alt="Preview"
+                        className="h-10 w-8 shrink-0 rounded object-cover ring-1 ring-white/15"
+                      />
+                    )}
+                    <input
+                      type="text"
+                      value={createForm.posterUrl}
+                      onChange={(e) => setCreateForm({ ...createForm, posterUrl: e.target.value })}
+                      placeholder="Link ảnh bìa hoặc chọn từ máy..."
+                      className="h-10 min-w-0 flex-1 rounded-xl bg-[#0b0e13] px-3 text-sm text-white ring-1 ring-white/10"
+                    />
+                    <label className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-white/10 px-3 text-xs font-semibold text-gray-200 ring-1 ring-white/15 hover:bg-white/20">
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>Chọn ảnh</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = "";
+                          handleLocalPosterUpload(f, "create");
+                        }}
+                      />
+                    </label>
+                  </div>
                   <input
                     type="number"
                     step="0.1"
@@ -1201,15 +1280,40 @@ export default function AdminPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] text-gray-400">Poster URL</label>
-                    <input
-                      type="text"
-                      value={editingSeries.posterUrl}
-                      onChange={(e) =>
-                        setEditingSeries({ ...editingSeries, posterUrl: e.target.value })
-                      }
-                      className="h-10 w-full rounded-xl bg-[#0b0e13] px-3 text-sm text-white ring-1 ring-white/10"
-                    />
+                    <label className="mb-1 block text-[11px] text-gray-400">
+                      Ảnh bìa (Dán link ảnh hoặc chọn từ máy)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      {editingSeries.posterUrl && (
+                        <img
+                          src={editingSeries.posterUrl}
+                          alt={editingSeries.title}
+                          className="h-10 w-8 shrink-0 rounded object-cover ring-1 ring-white/15"
+                        />
+                      )}
+                      <input
+                        type="text"
+                        value={editingSeries.posterUrl}
+                        onChange={(e) =>
+                          setEditingSeries({ ...editingSeries, posterUrl: e.target.value })
+                        }
+                        className="h-10 min-w-0 flex-1 rounded-xl bg-[#0b0e13] px-3 text-sm text-white ring-1 ring-white/10"
+                      />
+                      <label className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-amber-500/20 px-3 text-xs font-semibold text-amber-300 ring-1 ring-amber-500/40 hover:bg-amber-500/30">
+                        <Upload className="h-3.5 w-3.5" />
+                        <span>Chọn ảnh</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = "";
+                            handleLocalPosterUpload(f, "edit");
+                          }}
+                        />
+                      </label>
+                    </div>
                   </div>
                   <div>
                     <label className="mb-1 block text-[11px] text-gray-400">Điểm đánh giá</label>

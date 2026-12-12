@@ -298,7 +298,7 @@ export async function PUT(req: NextRequest) {
         category: category || cur.category,
         section: section || cur.section,
         posterUrl: posterUrl?.trim() || cur.posterUrl,
-        bannerUrl: bannerUrl?.trim() ?? cur.bannerUrl,
+        bannerUrl: bannerUrl?.trim() || (posterUrl?.trim() && cur.bannerUrl === cur.posterUrl ? posterUrl.trim() : cur.bannerUrl),
         description: description !== undefined ? description : cur.description,
         rating: typeof rating === "number" ? rating : cur.rating,
         views: nextViews,
