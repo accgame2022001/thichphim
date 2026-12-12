@@ -126,6 +126,7 @@ export default function AdminPage() {
 
   const [editingSeries, setEditingSeries] = useState<Series | null>(null);
   const [managingEpisodesSeriesId, setManagingEpisodesSeriesId] = useState<string | null>(null);
+  const [episodeSearch, setEpisodeSearch] = useState("");
   const [editingEpisode, setEditingEpisode] = useState<{
     seriesId: string;
     ep: Episode;
@@ -1555,42 +1556,77 @@ export default function AdminPage() {
                         {s.episodes.length === 0 ? (
                           <p className="text-xs text-gray-500">Chưa có tập phim nào.</p>
                         ) : (
-                          <div className="space-y-1.5">
-                            {s.episodes.map((ep) => (
-                              <div
-                                key={ep.id}
-                                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#0b0e13] px-3 py-2 text-xs"
-                              >
-                                <div className="min-w-0 flex-1">
-                                  <span className="font-bold text-amber-400">
-                                    Tập {ep.episodeNumber}
-                                  </span>{" "}
-                                  <span className="text-gray-200">— {ep.title}</span>
-                                  <p className="truncate text-[11px] text-gray-500">
-                                    {ep.embedUrl}
-                                  </p>
+                          (() => {
+                            const qEp = episodeSearch.trim().toLowerCase();
+                            const visibleEps = qEp
+                              ? s.episodes.filter(
+                                  (ep) =>
+                                    String(ep.episodeNumber).includes(qEp) ||
+                                    ep.title.toLowerCase().includes(qEp)
+                                )
+                              : s.episodes;
+                            return (
+                              <div className="space-y-2.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="relative w-full sm:w-56">
+                                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+                                    <input
+                                      type="text"
+                                      value={episodeSearch}
+                                      onChange={(e) => setEpisodeSearch(e.target.value)}
+                                      placeholder="Tìm nhanh số tập..."
+                                      className="h-8 w-full rounded-lg bg-[#0b0e13] pl-8 pr-3 text-xs text-white placeholder-gray-500 ring-1 ring-white/10 focus:ring-amber-400/50"
+                                    />
+                                  </div>
+                                  <span className="text-[11px] text-gray-400">
+                                    Hiển thị {visibleEps.length}/{s.episodes.length} tập
+                                  </span>
                                 </div>
-                                <div className="flex items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setEditingEpisode({ seriesId: s.id, ep: { ...ep } })
-                                    }
-                                    className="rounded-lg bg-white/5 px-2.5 py-1 text-amber-400 hover:bg-white/10"
-                                  >
-                                    Sửa
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteEpisode(s.id, ep.id)}
-                                    className="rounded-lg bg-white/5 px-2.5 py-1 text-red-400 hover:bg-red-500/20"
-                                  >
-                                    Xóa
-                                  </button>
+
+                                <div className="grid max-h-[340px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+                                  {visibleEps.map((ep) => (
+                                    <div
+                                      key={ep.id}
+                                      className="flex flex-col justify-between gap-1.5 rounded-xl border border-white/5 bg-[#0b0e13] px-3 py-2 text-xs transition hover:border-white/15"
+                                    >
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="truncate font-bold text-amber-400">
+                                          Tập {ep.episodeNumber}
+                                          {ep.title && ep.title !== `Tập ${ep.episodeNumber}`
+                                            ? ` • ${ep.title}`
+                                            : ""}
+                                        </span>
+                                        <div className="flex shrink-0 items-center gap-1">
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setEditingEpisode({ seriesId: s.id, ep: { ...ep } })
+                                            }
+                                            className="rounded bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-400 hover:bg-amber-500/25"
+                                          >
+                                            Sửa
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => handleDeleteEpisode(s.id, ep.id)}
+                                            className="rounded bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-400 hover:bg-red-500/25"
+                                          >
+                                            Xóa
+                                          </button>
+                                        </div>
+                                      </div>
+                                      <div className="flex items-center justify-between gap-2 text-[10px] text-gray-500">
+                                        <span className="truncate">{ep.embedUrl}</span>
+                                        <span className="shrink-0 text-gray-400">
+                                          {(ep.views || 0).toLocaleString("vi-VN")} view
+                                        </span>
+                                      </div>
+                                    </div>
+                                  ))}
                                 </div>
                               </div>
-                            ))}
-                          </div>
+                            );
+                          })()
                         )}
                       </div>
                     )}
