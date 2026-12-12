@@ -188,8 +188,7 @@ export function buildXlsxBytes(sheets: ExcelSheet[]): Uint8Array {
       (_, i) =>
         `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`
     )
-    .join("
-  ")}
+    .join("\n  ")}
 </Types>`;
 
   const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -205,8 +204,7 @@ export function buildXlsxBytes(sheets: ExcelSheet[]): Uint8Array {
         (s, i) =>
           `<sheet name="${sanitizeXmlText(s.name.slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`
       )
-      .join("
-    ")}
+      .join("\n    ")}
   </sheets>
 </workbook>`;
 
@@ -217,8 +215,7 @@ export function buildXlsxBytes(sheets: ExcelSheet[]): Uint8Array {
       (_, i) =>
         `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`
     )
-    .join("
-  ")}
+    .join("\n  ")}
   <Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
 </Relationships>`;
 
