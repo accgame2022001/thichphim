@@ -375,129 +375,104 @@ export default function WatchClient({
               </div>
 
               <div className="relative p-5">
-                {!showFullDesc ? (
-                  <>
-                    {/* Thanh trên: Nút Trở về & Yêu thích */}
-                    <div className="mb-4 flex items-center justify-between">
+                {/* Thanh trên: Nút Trở về & Yêu thích */}
+                <div className="mb-4 flex items-center justify-between">
+                  <Link
+                    href="/"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-gray-100 backdrop-blur-sm transition hover:bg-white/20"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Trở về</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setLiked((v) => !v)}
+                    aria-label="Yêu thích"
+                    className={`flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-sm transition ${
+                      liked
+                        ? "bg-rose-500 text-white"
+                        : "bg-white/10 text-gray-200 hover:bg-white/20"
+                    }`}
+                  >
+                    <Heart className={`h-4 w-4 ${liked ? "fill-current" : ""}`} />
+                  </button>
+                </div>
+
+                {/* Nội dung Thông tin phim */}
+                <div className="flex flex-col gap-5 sm:flex-row">
+                  <img
+                    src={series.posterUrl}
+                    alt={series.title}
+                    className="h-52 w-36 shrink-0 rounded-xl object-cover shadow-2xl ring-1 ring-white/15"
+                  />
+                  <div className="min-w-0 flex-1 space-y-2.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-400">
+                      THÔNG TIN PHIM
+                    </p>
+                    <h1 className="break-words text-xl font-extrabold leading-snug text-white sm:text-2xl">
+                      {series.title}
+                    </h1>
+                    <div>
                       <Link
-                        href="/"
-                        className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-gray-100 backdrop-blur-sm transition hover:bg-white/20"
+                        href={`/?q=${encodeURIComponent(series.category)}`}
+                        className="text-sm font-semibold text-rose-400 transition hover:underline"
                       >
-                        <ArrowLeft className="h-3.5 w-3.5" />
-                        <span>Trở về</span>
+                        {series.category}
                       </Link>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-500/15 px-2.5 py-0.5 font-bold text-amber-300">
+                        Điểm {(series.rating || 4.8).toFixed(1)}/5
+                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                      </span>
+                      <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-gray-200">
+                        {new Date(series.updatedAt || Date.now()).getFullYear()}
+                      </span>
+                      <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-gray-200">
+                        {series.status === "Hoàn thành" && episodes.length === 1 ? "Full" : `${episodes.length} tập`}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-gray-200">
+                        <Eye className="h-3 w-3 text-gray-400" />
+                        {formatViewCount(views)}
+                      </span>
+                      {(() => {
+                        const st = series.status || "Đang chiếu";
+                        const cls =
+                          st === "Hoàn thành"
+                            ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-300"
+                            : st === "Sắp chiếu"
+                            ? "border-amber-400/40 bg-amber-500/10 text-amber-300"
+                            : st === "Tạm dừng"
+                            ? "border-gray-400/40 bg-gray-500/10 text-gray-300"
+                            : "border-cyan-400/40 bg-cyan-500/10 text-cyan-300";
+                        return (
+                          <span className={`rounded-full border px-2.5 py-0.5 font-medium ${cls}`}>
+                            {st}
+                          </span>
+                        );
+                      })()}
+                    </div>
+
+                    <p
+                      className={`${
+                        showFullDesc ? "" : "line-clamp-3"
+                      } whitespace-pre-line break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-gray-300`}
+                    >
+                      {series.description || "Chưa có mô tả cho bộ phim này."}
+                    </p>
+
+                    {series.description && (
                       <button
                         type="button"
-                        onClick={() => setLiked((v) => !v)}
-                        aria-label="Yêu thích"
-                        className={`flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-sm transition ${
-                          liked
-                            ? "bg-rose-500 text-white"
-                            : "bg-white/10 text-gray-200 hover:bg-white/20"
-                        }`}
+                        onClick={() => setShowFullDesc((v) => !v)}
+                        className="text-xs font-bold text-rose-400 transition hover:text-rose-300"
                       >
-                        <Heart className={`h-4 w-4 ${liked ? "fill-current" : ""}`} />
+                        {showFullDesc ? "Thu gọn" : "Xem thêm"}
                       </button>
-                    </div>
-
-                    {/* Nội dung Thông tin phim */}
-                    <div className="flex flex-col gap-5 sm:flex-row">
-                      <img
-                        src={series.posterUrl}
-                        alt={series.title}
-                        className="h-52 w-36 shrink-0 rounded-xl object-cover shadow-2xl ring-1 ring-white/15"
-                      />
-                      <div className="min-w-0 flex-1 space-y-2.5">
-                        <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-400">
-                          THÔNG TIN PHIM
-                        </p>
-                        <h1 className="break-words text-xl font-extrabold leading-snug text-white sm:text-2xl">
-                          {series.title}
-                        </h1>
-                        <div>
-                          <Link
-                            href={`/?q=${encodeURIComponent(series.category)}`}
-                            className="text-sm font-semibold text-rose-400 transition hover:underline"
-                          >
-                            {series.category}
-                          </Link>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-500/15 px-2.5 py-0.5 font-bold text-amber-300">
-                            Điểm {(series.rating || 4.8).toFixed(1)}/5
-                            <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                          </span>
-                          <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-gray-200">
-                            {new Date(series.updatedAt || Date.now()).getFullYear()}
-                          </span>
-                          <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-gray-200">
-                            {series.status === "Hoàn thành" && episodes.length === 1 ? "Full" : `${episodes.length} tập`}
-                          </span>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-gray-200">
-                            <Eye className="h-3 w-3 text-gray-400" />
-                            {formatViewCount(views)}
-                          </span>
-                          {(() => {
-                            const st = series.status || "Đang chiếu";
-                            const cls =
-                              st === "Hoàn thành"
-                                ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-300"
-                                : st === "Sắp chiếu"
-                                ? "border-amber-400/40 bg-amber-500/10 text-amber-300"
-                                : st === "Tạm dừng"
-                                ? "border-gray-400/40 bg-gray-500/10 text-gray-300"
-                                : "border-cyan-400/40 bg-cyan-500/10 text-cyan-300";
-                            return (
-                              <span className={`rounded-full border px-2.5 py-0.5 font-medium ${cls}`}>
-                                {st}
-                              </span>
-                            );
-                          })()}
-                        </div>
-
-                        <p className="line-clamp-3 whitespace-pre-line break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-gray-300">
-                          {series.description || "Chưa có mô tả cho bộ phim này."}
-                        </p>
-
-                        {series.description && (
-                          <button
-                            type="button"
-                            onClick={() => setShowFullDesc(true)}
-                            className="text-xs font-bold text-rose-400 transition hover:text-rose-300"
-                          >
-                            Xem thêm
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  /* Chế độ Mô tả phim chi tiết giống hình 3 */
-                  <div className="space-y-3">
-                    <button
-                      type="button"
-                      onClick={() => setShowFullDesc(false)}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-1.5 text-xs font-semibold text-gray-100 transition hover:bg-white/20"
-                    >
-                      <ArrowLeft className="h-3.5 w-3.5" />
-                      <span>Quay lại</span>
-                    </button>
-
-                    <div className="space-y-1.5">
-                      <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-400">
-                        MÔ TẢ PHIM
-                      </p>
-                      <h2 className="break-words text-xl font-extrabold text-white sm:text-2xl">
-                        {series.title}
-                      </h2>
-                    </div>
-
-                    <div className="max-h-72 overflow-y-auto pr-2 text-sm leading-relaxed text-gray-200 whitespace-pre-line break-words [overflow-wrap:anywhere]">
-                      {series.description || "Chưa có mô tả chi tiết cho bộ phim này."}
-                    </div>
+                    )}
                   </div>
-                )}
+                </div>
               </div>
             </section>
 
