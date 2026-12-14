@@ -82,6 +82,24 @@ const RECENT_COMMENTS = [
   },
 ];
 
+function getThumbnailBadge(item: Series): { label: string; isFull: boolean } | null {
+  const count = item.episodes?.length || 0;
+  if (item.status === "Hoàn thành") {
+    if (count <= 1) {
+      return { label: "FULL", isFull: true };
+    }
+    return { label: `FULL • ${count} TẬP`, isFull: true };
+  }
+  if (item.latestEpisodeLabel) {
+    return { label: item.latestEpisodeLabel, isFull: false };
+  }
+  if (count > 0) {
+    const lastEp = item.episodes[count - 1];
+    return { label: `Tập ${lastEp.episodeNumber}`, isFull: false };
+  }
+  return null;
+}
+
 function formatViewCount(views: number): string {
   const safe = Math.max(0, Math.floor(Number(views) || 0));
   if (safe >= 1_000_000) return `${(safe / 1_000_000).toFixed(1).replace(/\.0$/, "")}M lượt xem`;
@@ -186,11 +204,19 @@ function MovieGridSection({
                 </span>
               )}
 
-              {item.latestEpisodeLabel && (
-                <span className="absolute bottom-2 right-2 rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold uppercase text-black shadow">
-                  {item.latestEpisodeLabel}
-                </span>
-              )}
+              {(() => {
+                const badge = getThumbnailBadge(item);
+                if (!badge) return null;
+                return (
+                  <span
+                    className={`absolute bottom-2 right-2 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase text-black shadow ${
+                      badge.isFull ? "bg-emerald-400" : "bg-amber-500"
+                    }`}
+                  >
+                    {badge.label}
+                  </span>
+                );
+              })()}
 
               <div className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition group-hover:opacity-100">
                 <div className="flex h-11 w-11 items-center justify-center rounded-full bg-rose-500 text-white shadow-lg">
@@ -347,11 +373,15 @@ export default function HomeClient({
                         <Eye className="h-3.5 w-3.5 text-gray-400" />
                         {formatViewCount(activeHero.views)}
                       </span>
-                      {activeHero.latestEpisodeLabel && (
-                        <span className="font-semibold text-emerald-400">
-                          {activeHero.latestEpisodeLabel}
-                        </span>
-                      )}
+                      {(() => {
+                        const heroBadge = getThumbnailBadge(activeHero);
+                        if (!heroBadge) return null;
+                        return (
+                          <span className="font-semibold text-emerald-400">
+                            {heroBadge.label}
+                          </span>
+                        );
+                      })()}
                       <span className="rounded-full border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-0.5 font-medium text-cyan-300">
                         {activeHero.status || "Đang chiếu"}
                       </span>
@@ -362,7 +392,7 @@ export default function HomeClient({
                     </h1>
 
                     {activeHero.description && (
-                      <p className="line-clamp-3 max-w-2xl text-sm leading-relaxed text-gray-300">
+                      <p className="line-clamp-3 max-w-2xl whitespace-pre-line text-sm leading-relaxed text-gray-300">
                         {activeHero.description}
                       </p>
                     )}

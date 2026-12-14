@@ -311,7 +311,7 @@ export default function WatchClient({
                             }`}
                           >
                             {isActive && <Play className="h-3 w-3 fill-current" />}
-                            <span>Tập {ep.episodeNumber}</span>
+                            <span>{series.status === "Hoàn thành" && episodes.length === 1 ? "Full" : `Tập ${ep.episodeNumber}`}</span>
                           </button>
                         );
                       })}
@@ -432,7 +432,7 @@ export default function WatchClient({
                             {new Date(series.updatedAt || Date.now()).getFullYear()}
                           </span>
                           <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-gray-200">
-                            {episodes.length} tập
+                            {series.status === "Hoàn thành" && episodes.length === 1 ? "Full" : `${episodes.length} tập`}
                           </span>
                           <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-gray-200">
                             <Eye className="h-3 w-3 text-gray-400" />
@@ -456,7 +456,7 @@ export default function WatchClient({
                           })()}
                         </div>
 
-                        <p className="line-clamp-3 break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-gray-300">
+                        <p className="line-clamp-3 whitespace-pre-line break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-gray-300">
                           {series.description || "Chưa có mô tả cho bộ phim này."}
                         </p>
 
@@ -493,7 +493,7 @@ export default function WatchClient({
                       </h2>
                     </div>
 
-                    <div className="max-h-72 overflow-y-auto pr-2 text-sm leading-relaxed text-gray-200 break-words [overflow-wrap:anywhere]">
+                    <div className="max-h-72 overflow-y-auto pr-2 text-sm leading-relaxed text-gray-200 whitespace-pre-line break-words [overflow-wrap:anywhere]">
                       {series.description || "Chưa có mô tả chi tiết cho bộ phim này."}
                     </div>
                   </div>
