@@ -88,6 +88,7 @@ export async function POST(req: NextRequest) {
       rating = 4.9,
       views = 0,
       section = "latest",
+      status = "Đang chiếu",
       episodeNumber = 1,
       episodeTitle,
       rumbleId,
@@ -105,6 +106,7 @@ export async function POST(req: NextRequest) {
       rating?: number;
       views?: number;
       section?: SectionType;
+      status?: string;
       episodeNumber?: number;
       episodeTitle?: string;
       rumbleId?: string;
@@ -141,6 +143,7 @@ export async function POST(req: NextRequest) {
           "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=600&h=900&fit=crop",
         bannerUrl: bannerUrl?.trim() || posterUrl?.trim(),
         section,
+        status: status?.trim() || "Đang chiếu",
         description: description?.trim(),
         episodes: [],
         updatedAt: now,
@@ -227,6 +230,7 @@ export async function POST(req: NextRequest) {
           "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=600&h=900&fit=crop",
         bannerUrl: bannerUrl?.trim() || posterUrl?.trim(),
         section,
+        status: status?.trim() || "Đang chiếu",
         latestEpisodeLabel: `Tập ${newEpisode.episodeNumber}`,
         description: description?.trim(),
         episodes: [newEpisode],
@@ -262,6 +266,7 @@ export async function PUT(req: NextRequest) {
         title,
         category,
         section,
+        status,
         posterUrl,
         bannerUrl,
         description,
@@ -273,6 +278,7 @@ export async function PUT(req: NextRequest) {
         title?: string;
         category?: string;
         section?: SectionType;
+        status?: string;
         posterUrl?: string;
         bannerUrl?: string;
         description?: string;
@@ -297,6 +303,7 @@ export async function PUT(req: NextRequest) {
         title: title?.trim() || cur.title,
         category: category || cur.category,
         section: section || cur.section,
+        status: status?.trim() || cur.status || "Đang chiếu",
         posterUrl: posterUrl?.trim() || cur.posterUrl,
         bannerUrl: bannerUrl?.trim() || (posterUrl?.trim() && cur.bannerUrl === cur.posterUrl ? posterUrl.trim() : cur.bannerUrl),
         description: description !== undefined ? description : cur.description,

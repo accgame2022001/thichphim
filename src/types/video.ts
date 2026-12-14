@@ -35,6 +35,7 @@ export interface Series {
   posterUrl: string;
   bannerUrl?: string;
   section: SectionType;
+  status?: string;
   latestEpisodeLabel?: string;
   description?: string;
   episodes: Episode[];

@@ -376,9 +376,22 @@ export default function WatchClient({
                             <Eye className="h-3 w-3 text-gray-400" />
                             {formatViewCount(views)}
                           </span>
-                          <span className="rounded-full border border-cyan-400/40 bg-cyan-500/10 px-2.5 py-0.5 font-medium text-cyan-300">
-                            Đang chiếu
-                          </span>
+                          {(() => {
+                            const st = series.status || "Đang chiếu";
+                            const cls =
+                              st === "Hoàn thành"
+                                ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-300"
+                                : st === "Sắp chiếu"
+                                ? "border-amber-400/40 bg-amber-500/10 text-amber-300"
+                                : st === "Tạm dừng"
+                                ? "border-gray-400/40 bg-gray-500/10 text-gray-300"
+                                : "border-cyan-400/40 bg-cyan-500/10 text-cyan-300";
+                            return (
+                              <span className={`rounded-full border px-2.5 py-0.5 font-medium ${cls}`}>
+                                {st}
+                              </span>
+                            );
+                          })()}
                         </div>
 
                         <p className="line-clamp-3 break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-gray-300">

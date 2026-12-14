@@ -162,10 +162,25 @@ function MovieGridSection({
               <h3 className="line-clamp-2 text-sm font-semibold text-gray-100 group-hover:text-amber-400">
                 {item.title}
               </h3>
-              <p className="mt-1 flex items-center gap-1 text-[11px] text-gray-400">
-                <Eye className="h-3 w-3" />
-                <span>{formatViewCount(item.views)}</span>
-              </p>
+              <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-gray-400">
+                <span className="flex items-center gap-1 truncate">
+                  <Eye className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{formatViewCount(item.views)}</span>
+                </span>
+                <span
+                  className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                    item.status === "Hoàn thành"
+                      ? "bg-emerald-500/15 text-emerald-300"
+                      : item.status === "Sắp chiếu"
+                      ? "bg-amber-500/15 text-amber-300"
+                      : item.status === "Tạm dừng"
+                      ? "bg-white/10 text-gray-400"
+                      : "bg-cyan-500/15 text-cyan-300"
+                  }`}
+                >
+                  {item.status || "Đang chiếu"}
+                </span>
+              </div>
             </div>
           </Link>
         ))}
@@ -297,6 +312,9 @@ export default function HomeClient({
                           {activeHero.latestEpisodeLabel}
                         </span>
                       )}
+                      <span className="rounded-full border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-0.5 font-medium text-cyan-300">
+                        {activeHero.status || "Đang chiếu"}
+                      </span>
                     </div>
 
                     <h1 className="text-2xl font-extrabold text-white sm:text-4xl">

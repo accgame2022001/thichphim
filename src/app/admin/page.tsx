@@ -118,6 +118,7 @@ export default function AdminPage() {
     title: "",
     category: "Huyền Huyễn",
     section: "latest" as SectionType,
+    status: "Đang chiếu",
     posterUrl: "",
     description: "",
     rating: 4.9,
@@ -415,6 +416,7 @@ export default function AdminPage() {
         newSeriesTitle: createForm.title,
         category: createForm.category,
         section: createForm.section,
+        status: createForm.status,
         posterUrl: createForm.posterUrl,
         description: createForm.description,
         rating: Number(createForm.rating),
@@ -433,6 +435,7 @@ export default function AdminPage() {
       title: "",
       category: categories[0]?.name || "Huyền Huyễn",
       section: "latest",
+      status: "Đang chiếu",
       posterUrl: "",
       description: "",
       rating: 4.9,
@@ -456,6 +459,7 @@ export default function AdminPage() {
         title: editingSeries.title,
         category: editingSeries.category,
         section: editingSeries.section,
+        status: editingSeries.status || "Đang chiếu",
         posterUrl: editingSeries.posterUrl,
         bannerUrl: editingSeries.bannerUrl,
         description: editingSeries.description,
@@ -1148,6 +1152,16 @@ export default function AdminPage() {
                     <option value="huyen-huyen">Huyền Huyễn</option>
                     <option value="co-trang">Cổ Trang</option>
                   </select>
+                  <select
+                    value={createForm.status}
+                    onChange={(e) => setCreateForm({ ...createForm, status: e.target.value })}
+                    className="h-10 rounded-xl bg-[#0b0e13] px-3 text-sm text-white ring-1 ring-white/10"
+                  >
+                    <option value="Đang chiếu">Đang chiếu</option>
+                    <option value="Hoàn thành">Hoàn thành</option>
+                    <option value="Sắp chiếu">Sắp chiếu</option>
+                    <option value="Tạm dừng">Tạm dừng</option>
+                  </select>
                   <div className="flex items-center gap-2">
                     {createForm.posterUrl && (
                       <img
@@ -1281,6 +1295,24 @@ export default function AdminPage() {
                     </select>
                   </div>
                   <div>
+                    <label className="mb-1 block text-[11px] text-gray-400">Tình trạng phim</label>
+                    <select
+                      value={editingSeries.status || "Đang chiếu"}
+                      onChange={(e) =>
+                        setEditingSeries({
+                          ...editingSeries,
+                          status: e.target.value,
+                        })
+                      }
+                      className="h-10 w-full rounded-xl bg-[#0b0e13] px-3 text-sm text-white ring-1 ring-white/10"
+                    >
+                      <option value="Đang chiếu">Đang chiếu</option>
+                      <option value="Hoàn thành">Hoàn thành</option>
+                      <option value="Sắp chiếu">Sắp chiếu</option>
+                      <option value="Tạm dừng">Tạm dừng</option>
+                    </select>
+                  </div>
+                  <div>
                     <label className="mb-1 block text-[11px] text-gray-400">
                       Ảnh bìa (Dán link ảnh hoặc chọn từ máy)
                     </label>
@@ -1395,7 +1427,9 @@ export default function AdminPage() {
                             {s.title}
                           </Link>
                           <p className="text-xs text-gray-400">
-                            {s.category} • {s.section} • {s.views.toLocaleString("vi-VN")} lượt xem •{" "}
+                            {s.category} • {s.section} •{" "}
+                            <span className="text-cyan-300">{s.status || "Đang chiếu"}</span> •{" "}
+                            {s.views.toLocaleString("vi-VN")} lượt xem •{" "}
                             <span className="text-amber-400">{s.episodes.length} tập</span>
                           </p>
                         </div>
