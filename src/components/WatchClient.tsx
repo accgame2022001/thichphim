@@ -46,8 +46,11 @@ export default function WatchClient({
   rankings: Series[];
 }) {
   const [searchQuery, setSearchQuery] = useState("");
-  const episodes = series.episodes;
-  const [activeEp, setActiveEp] = useState(episodes[episodes.length - 1] || episodes[0]);
+  const episodes = useMemo(
+    () => [...series.episodes].sort((a, b) => b.episodeNumber - a.episodeNumber),
+    [series.episodes]
+  );
+  const [activeEp, setActiveEp] = useState(episodes[0]);
   const [lightsOff, setLightsOff] = useState(false);
   const [copied, setCopied] = useState(false);
   const [epFilter, setEpFilter] = useState("");
@@ -106,13 +109,24 @@ export default function WatchClient({
     return episodes.filter((ep) => String(ep.episodeNumber).includes(q));
   }, [episodes, epFilter]);
 
+  // Luôn tự động chọn đúng trang chứa tập đang chiếu
+  useEffect(() => {
+    if (!activeEp) return;
+    const idx = filteredEpisodes.findIndex((e) => e.id === activeEp.id);
+    if (idx >= 0) {
+      setEpPage(Math.floor(idx / EPISODES_PER_PAGE) + 1);
+    }
+  }, [activeEp, filteredEpisodes]);
+
   function handlePrev() {
-    if (activeIndex > 0) setActiveEp(episodes[activeIndex - 1]);
+    if (activeIndex >= 0 && activeIndex < episodes.length - 1) {
+      setActiveEp(episodes[activeIndex + 1]);
+    }
   }
 
   function handleNext() {
-    if (activeIndex >= 0 && activeIndex < episodes.length - 1) {
-      setActiveEp(episodes[activeIndex + 1]);
+    if (activeIndex > 0) {
+      setActiveEp(episodes[activeIndex - 1]);
     }
   }
 
@@ -228,7 +242,7 @@ export default function WatchClient({
             <button
               type="button"
               onClick={handlePrev}
-              disabled={activeIndex <= 0}
+              disabled={activeIndex < 0 || activeIndex >= episodes.length - 1}
               className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-3 py-1.5 text-xs font-semibold text-gray-200 transition hover:bg-white/10 disabled:opacity-40"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
@@ -237,7 +251,7 @@ export default function WatchClient({
             <button
               type="button"
               onClick={handleNext}
-              disabled={activeIndex < 0 || activeIndex >= episodes.length - 1}
+              disabled={activeIndex <= 0}
               className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-3 py-1.5 text-xs font-semibold text-gray-200 transition hover:bg-white/10 disabled:opacity-40"
             >
               Tập tiếp theo
