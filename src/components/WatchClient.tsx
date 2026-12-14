@@ -48,6 +48,8 @@ export default function WatchClient({
   const [lightsOff, setLightsOff] = useState(false);
   const [copied, setCopied] = useState(false);
   const [epFilter, setEpFilter] = useState("");
+  const [epPage, setEpPage] = useState(1);
+  const EPISODES_PER_PAGE = 24;
   const [views, setViews] = useState<number>(series.views || 0);
   const [showFullDesc, setShowFullDesc] = useState(false);
   const [liked, setLiked] = useState(false);
@@ -266,39 +268,99 @@ export default function WatchClient({
                   <h2 className="text-sm font-bold text-white">
                     Danh sách tập ({episodes.length})
                   </h2>
-
                 </div>
                 {episodes.length > 10 && (
                   <input
                     type="text"
                     value={epFilter}
-                    onChange={(e) => setEpFilter(e.target.value)}
+                    onChange={(e) => {
+                      setEpFilter(e.target.value);
+                      setEpPage(1);
+                    }}
                     placeholder="Tìm số tập..."
                     className="h-7 w-28 rounded-lg bg-[#0b0e13] px-2.5 text-xs text-gray-100 outline-none ring-1 ring-white/10 focus:ring-rose-400/60"
                   />
                 )}
               </div>
 
-              <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8">
-                {filteredEpisodes.map((ep) => {
-                  const isActive = activeEp?.id === ep.id;
-                  return (
-                    <button
-                      key={ep.id}
-                      type="button"
-                      onClick={() => setActiveEp(ep)}
-                      className={`flex items-center justify-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold transition ${
-                        isActive
-                          ? "bg-rose-500 text-white shadow shadow-rose-500/20"
-                          : "bg-[#1b222c] text-gray-200 hover:bg-white/10"
-                      }`}
-                    >
-                      {isActive && <Play className="h-3 w-3 fill-current" />}
-                      <span>Tập {ep.episodeNumber}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              {(() => {
+                const totalEpPages = Math.max(
+                  1,
+                  Math.ceil(filteredEpisodes.length / EPISODES_PER_PAGE)
+                );
+                const safeEpPage = Math.min(epPage, totalEpPages);
+                const pagedEpisodes = filteredEpisodes.slice(
+                  (safeEpPage - 1) * EPISODES_PER_PAGE,
+                  safeEpPage * EPISODES_PER_PAGE
+                );
+
+                return (
+                  <>
+                    <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8">
+                      {pagedEpisodes.map((ep) => {
+                        const isActive = activeEp?.id === ep.id;
+                        return (
+                          <button
+                            key={ep.id}
+                            type="button"
+                            onClick={() => setActiveEp(ep)}
+                            className={`flex items-center justify-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold transition ${
+                              isActive
+                                ? "bg-rose-500 text-white shadow shadow-rose-500/20"
+                                : "bg-[#1b222c] text-gray-200 hover:bg-white/10"
+                            }`}
+                          >
+                            {isActive && <Play className="h-3 w-3 fill-current" />}
+                            <span>Tập {ep.episodeNumber}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {totalEpPages > 1 && (
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs text-gray-400">
+                        <span>
+                          Trang {safeEpPage}/{totalEpPages} ({filteredEpisodes.length} tập)
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={safeEpPage <= 1}
+                            onClick={() => setEpPage((p) => Math.max(1, p - 1))}
+                            className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-[#1b222c] px-2 text-gray-200 hover:bg-white/10 disabled:opacity-40"
+                          >
+                            <ChevronLeft className="h-3.5 w-3.5" />
+                            <span>Trước</span>
+                          </button>
+                          {Array.from({ length: totalEpPages }, (_, i) => i + 1).map((p) => (
+                            <button
+                              key={p}
+                              type="button"
+                              onClick={() => setEpPage(p)}
+                              className={`h-7 min-w-[28px] rounded-lg px-2 font-semibold ${
+                                p === safeEpPage
+                                  ? "bg-rose-500 text-white"
+                                  : "bg-[#1b222c] text-gray-300 hover:bg-white/10"
+                              }`}
+                            >
+                              {p}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            disabled={safeEpPage >= totalEpPages}
+                            onClick={() => setEpPage((p) => Math.min(totalEpPages, p + 1))}
+                            className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-[#1b222c] px-2 text-gray-200 hover:bg-white/10 disabled:opacity-40"
+                          >
+                            <span>Sau</span>
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </section>
 
             <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#131820]">

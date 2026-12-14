@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ChevronLeft,
   ChevronRight,
   Eye,
   MessageSquare,
@@ -99,11 +100,18 @@ function MovieGridSection({
   items: Series[];
   columns?: 4 | 5;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [title, items.length]);
+
   if (!items.length) return null;
 
-  const limit = columns === 5 ? 10 : 8;
-  const visibleItems = expanded ? items : items.slice(0, limit);
+  const pageSize = columns === 5 ? 10 : 8;
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const visibleItems = items.slice((safePage - 1) * pageSize, safePage * pageSize);
   const gridCols =
     columns === 5
       ? "grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
@@ -111,17 +119,49 @@ function MovieGridSection({
 
   return (
     <section id={id} className="scroll-mt-20 space-y-4">
-      <div className="flex items-center justify-between border-l-4 border-rose-500 pl-3">
-        <h2 className="text-lg font-bold text-white sm:text-xl">{title}</h2>
-        {items.length > 4 && (
-          <button
-            type="button"
-            onClick={() => setExpanded((v) => !v)}
-            className="flex items-center gap-0.5 text-xs font-medium text-gray-400 transition hover:text-amber-400"
-          >
-            <span>{expanded ? "Thu gọn" : "Xem thêm"}</span>
-            <ChevronRight className="h-4 w-4" />
-          </button>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-l-4 border-rose-500 pl-3">
+        <div className="flex items-center gap-2">
+          <h2 className="text-lg font-bold text-white sm:text-xl">{title}</h2>
+          <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-gray-400">
+            {items.length} phim
+          </span>
+        </div>
+
+        {totalPages > 1 && (
+          <div className="flex items-center gap-1 text-xs">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-[#151a22] px-2 text-gray-300 ring-1 ring-white/10 transition hover:bg-white/10 disabled:opacity-40"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Trước</span>
+            </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setPage(p)}
+                className={`h-7 min-w-[28px] rounded-lg px-2 font-semibold transition ${
+                  p === safePage
+                    ? "bg-rose-500 text-white"
+                    : "bg-[#151a22] text-gray-300 ring-1 ring-white/10 hover:bg-white/10"
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-[#151a22] px-2 text-gray-300 ring-1 ring-white/10 transition hover:bg-white/10 disabled:opacity-40"
+            >
+              <span className="hidden sm:inline">Sau</span>
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
         )}
       </div>
 
