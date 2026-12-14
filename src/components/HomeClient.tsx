@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { CategoryItem, Series } from "@/types/video";
+import { CategoryItem, CommentRecord, Series } from "@/types/video";
 import Navbar, { ThichPhimLogo } from "./Navbar";
 
 const FALLBACK_POSTER =
@@ -23,63 +23,6 @@ const POPULAR_TAGS = [
   "Huyền huyễn",
   "Tiên hiệp",
   "Kiếm Hiệp",
-];
-
-const RECENT_COMMENTS = [
-  {
-    id: "c1",
-    author: "꧁❄Đô Tuyết❄꧂",
-    time: "2 ngày",
-    quote: "Hay quá, Vương Lâm bá đạo thật sự!",
-    seriesTitle: "Tiên Nghịch",
-    seriesSlug: "tien-nghich",
-    episode: "Tập 170",
-  },
-  {
-    id: "c2",
-    author: "꧁ HL Hoang ꧂🌑",
-    time: "2 ngày",
-    quote: "Hắc Hoàng đúng cây hài 😂😂😂",
-    seriesTitle: "Già Thiên",
-    seriesSlug: "gia-thien",
-    episode: "Tập 193",
-  },
-  {
-    id: "c3",
-    author: "Tu sĩ 8648",
-    time: "3 ngày",
-    quote: "Đoạn Tần Mục phá trận đỉnh cao luôn.",
-    seriesTitle: "Mục Thần Ký",
-    seriesSlug: "muc-than-ky",
-    episode: "Tập 112",
-  },
-  {
-    id: "c4",
-    author: "vzrchk9nmw",
-    time: "3 ngày",
-    quote: "Hàn Lập lại chuẩn bị chạy trốn nữa rồi.",
-    seriesTitle: "Phàm Nhân Tu Tiên: Mộ Lan Chi Chiến",
-    seriesSlug: "pham-nhan-tu-tien",
-    episode: "Tập 203",
-  },
-  {
-    id: "c5",
-    author: "Yên Kim 3425",
-    time: "4 ngày",
-    quote: "Hình ảnh 3D mượt, xem trên Thích phim rất ổn.",
-    seriesTitle: "Nhất Niệm Vĩnh Hằng (Phần 4)",
-    seriesSlug: "nhat-niem-vinh-hang-phan-4",
-    episode: "Tập 23",
-  },
-  {
-    id: "c6",
-    author: "Dylan Kha",
-    time: "4 ngày",
-    quote: "Hóng tập mới mỗi tuần!",
-    seriesTitle: "Đạo Yêu Hành",
-    seriesSlug: "dao-yeu-hanh",
-    episode: "Tập 38",
-  },
 ];
 
 function getThumbnailBadge(item: Series): { label: string; isFull: boolean } | null {
@@ -98,6 +41,17 @@ function getThumbnailBadge(item: Series): { label: string; isFull: boolean } | n
     return { label: `Tập ${lastEp.episodeNumber}`, isFull: false };
   }
   return null;
+}
+
+function formatRelativeTime(iso: string): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (diffSec < 60) return "Vừa xong";
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `${mins} phút trước`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} giờ trước`;
+  const days = Math.floor(hours / 24);
+  return `${days} ngày trước`;
 }
 
 function formatViewCount(views: number): string {
@@ -258,9 +212,11 @@ function MovieGridSection({
 export default function HomeClient({
   initialSeries,
   categories,
+  initialComments = [],
 }: {
   initialSeries: Series[];
   categories: CategoryItem[];
+  initialComments?: CommentRecord[];
 }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [heroIdx, setHeroIdx] = useState(0);
@@ -575,24 +531,30 @@ export default function HomeClient({
                 <MessageSquare className="h-5 w-5 text-rose-400" />
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {RECENT_COMMENTS.map((c) => (
-                  <Link
-                    key={c.id}
-                    href={`/watch/${c.seriesSlug}`}
-                    className="rounded-xl bg-[#0b0e13] p-3.5 ring-1 ring-white/5 transition hover:ring-rose-400/30"
-                  >
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-amber-400">{c.author}</span>
-                      <span className="text-gray-500">• {c.time}</span>
-                    </div>
-                    <p className="mt-2 line-clamp-2 text-sm text-gray-200">“{c.quote}”</p>
-                    <p className="mt-2 truncate text-[11px] text-gray-400">
-                      tại <span className="text-gray-200">{c.seriesTitle}</span> · {c.episode}
-                    </p>
-                  </Link>
-                ))}
-              </div>
+              {initialComments.length === 0 ? (
+                <p className="py-6 text-center text-xs text-gray-400">
+                  Chưa có bình luận nào. Hãy mở phim và để lại bình luận đầu tiên!
+                </p>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {initialComments.map((c) => (
+                    <Link
+                      key={c.id}
+                      href={`/watch/${c.seriesSlug}`}
+                      className="rounded-xl bg-[#0b0e13] p-3.5 ring-1 ring-white/5 transition hover:ring-rose-400/30"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-amber-400">{c.author}</span>
+                        <span className="text-gray-500">• {formatRelativeTime(c.createdAt)}</span>
+                      </div>
+                      <p className="mt-2 line-clamp-2 text-sm text-gray-200">“{c.text}”</p>
+                      <p className="mt-2 truncate text-[11px] text-gray-400">
+                        tại <span className="text-gray-200">{c.seriesTitle}</span> · {c.episodeLabel}
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              )}
             </section>
           </main>
         </>

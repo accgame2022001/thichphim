@@ -1,9 +1,10 @@
 import fs from "fs/promises";
 import path from "path";
-import { CategoryItem, Series } from "@/types/video";
+import { CategoryItem, CommentRecord, Series } from "@/types/video";
 
 const CATALOG_PATH = path.join(process.cwd(), "data", "catalog.json");
 const CATEGORIES_PATH = path.join(process.cwd(), "data", "categories.json");
+const COMMENTS_PATH = path.join(process.cwd(), "data", "comments.json");
 
 const KV_URL = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || "").replace(/\/+$/, "");
 const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || "";
@@ -162,4 +163,37 @@ export function slugify(text: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)+/g, "");
+}
+
+
+export async function readComments(): Promise<CommentRecord[]> {
+  const kvData = await kvGet<CommentRecord[]>("thichphim:comments");
+  if (Array.isArray(kvData)) return kvData;
+  try {
+    const raw = await fs.readFile(COMMENTS_PATH, "utf-8");
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as CommentRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function writeComments(comments: CommentRecord[]): Promise<void> {
+  if (KV_URL && KV_TOKEN) {
+    const ok = await kvSet("thichphim:comments", comments);
+    if (!ok) {
+      throw new Error("Không thể ghi bình luận vào Upstash Redis.");
+    }
+    return;
+  }
+  try {
+    await fs.mkdir(path.dirname(COMMENTS_PATH), { recursive: true });
+    await fs.writeFile(COMMENTS_PATH, JSON.stringify(comments, null, 2), "utf-8");
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code === "EROFS" || code === "EACCES" || code === "EPERM") {
+      throw new Error("Cần kết nối Upstash Redis trên Vercel để lưu bình luận.");
+    }
+    throw err;
+  }
 }

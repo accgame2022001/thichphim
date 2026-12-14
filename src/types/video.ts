@@ -50,3 +50,13 @@ export interface RumbleVideoItem {
   watchUrl: string;
   durationSec: number;
 }
+
+export interface CommentRecord {
+  id: string;
+  seriesSlug: string;
+  seriesTitle: string;
+  episodeLabel: string;
+  author: string;
+  text: string;
+  createdAt: string;
+}

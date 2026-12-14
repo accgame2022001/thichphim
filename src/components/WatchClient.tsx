@@ -15,15 +15,18 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Series } from "@/types/video";
+import { CommentRecord, Series } from "@/types/video";
 import Navbar from "./Navbar";
 
-interface CommentItem {
-  id: string;
-  author: string;
-  text: string;
-  time: string;
-  episodeLabel: string;
+function formatRelativeTime(iso: string): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (diffSec < 60) return "Vừa xong";
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `${mins} phút trước`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} giờ trước`;
+  const days = Math.floor(hours / 24);
+  return `${days} ngày trước`;
 }
 
 function formatViewCount(views: number): string {
@@ -55,15 +58,7 @@ export default function WatchClient({
   const [liked, setLiked] = useState(false);
   const viewCountedRef = useRef(false);
 
-  const [comments, setComments] = useState<CommentItem[]>([
-    {
-      id: "init-1",
-      author: "Tu sĩ 8648",
-      text: "Đoạn này chuyển cảnh mượt quá, hóng tập kế tiếp!",
-      time: "1 giờ trước",
-      episodeLabel: activeEp ? `Tập ${activeEp.episodeNumber}` : "Tập 1",
-    },
-  ]);
+  const [comments, setComments] = useState<CommentRecord[]>([]);
   const [authorName, setAuthorName] = useState("Đạo hữu ẩn danh");
   const [commentText, setCommentText] = useState("");
 
@@ -88,13 +83,16 @@ export default function WatchClient({
   }, [series.slug]);
 
   useEffect(() => {
-    const key = `thichphim_comments_${series.slug}`;
-    try {
-      const saved = localStorage.getItem(key);
-      if (saved) setComments(JSON.parse(saved));
-    } catch {
-      // ignore
-    }
+    fetch(`/api/comments?slug=${encodeURIComponent(series.slug)}`, {
+      cache: "no-store",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && Array.isArray(d.comments)) {
+          setComments(d.comments);
+        }
+      })
+      .catch(() => {});
   }, [series.slug]);
 
   const activeIndex = useMemo(
@@ -128,21 +126,32 @@ export default function WatchClient({
     }
   }
 
-  function handlePostComment(e: FormEvent) {
+  async function handlePostComment(e: FormEvent) {
     e.preventDefault();
     if (!commentText.trim()) return;
-    const item: CommentItem = {
-      id: `cmt-${Date.now()}`,
-      author: authorName.trim() || "Đạo hữu",
-      text: commentText.trim(),
-      time: "Vừa xong",
-      episodeLabel: activeEp ? `Tập ${activeEp.episodeNumber}` : "Chung",
-    };
-    const next = [item, ...comments];
-    setComments(next);
+    const text = commentText.trim();
+    const author = authorName.trim() || "Đạo hữu ẩn danh";
+    const episodeLabel = activeEp ? `Tập ${activeEp.episodeNumber}` : "Chung";
     setCommentText("");
     try {
-      localStorage.setItem(`thichphim_comments_${series.slug}`, JSON.stringify(next));
+      const res = await fetch("/api/comments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          seriesSlug: series.slug,
+          seriesTitle: series.title,
+          episodeLabel,
+          author,
+          text,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.comments)) {
+          setComments(data.comments);
+          return;
+        }
+      }
     } catch {
       // ignore
     }
@@ -511,7 +520,12 @@ export default function WatchClient({
               </form>
 
               <div className="space-y-3">
-                {comments.map((c) => (
+                {comments.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-gray-400">
+                    Chưa có bình luận nào. Hãy là người đầu tiên luận đạo về bộ phim này!
+                  </p>
+                ) : (
+                  comments.map((c) => (
                   <div
                     key={c.id}
                     className="rounded-xl bg-[#0b0e13] p-3 ring-1 ring-white/5"
@@ -519,7 +533,7 @@ export default function WatchClient({
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-semibold text-amber-400">{c.author}</span>
                       <span className="text-gray-500">
-                        {c.episodeLabel} • {c.time}
+                        {c.episodeLabel} • {formatRelativeTime(c.createdAt)}
                       </span>
                     </div>
                     <p className="mt-1.5 text-sm text-gray-200">{c.text}</p>
