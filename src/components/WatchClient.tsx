@@ -49,7 +49,7 @@ export default function WatchClient({
   const [copied, setCopied] = useState(false);
   const [epFilter, setEpFilter] = useState("");
   const [epPage, setEpPage] = useState(1);
-  const EPISODES_PER_PAGE = 24;
+  const EPISODES_PER_PAGE = 48;
   const [views, setViews] = useState<number>(series.views || 0);
   const [showFullDesc, setShowFullDesc] = useState(false);
   const [liked, setLiked] = useState(false);
