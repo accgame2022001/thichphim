@@ -538,7 +538,8 @@ export default function WatchClient({
                     </div>
                     <p className="mt-1.5 text-sm text-gray-200">{c.text}</p>
                   </div>
-                ))}
+                  ))
+                )}
               </div>
             </section>
 
