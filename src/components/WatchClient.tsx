@@ -329,22 +329,23 @@ export default function WatchClient({
 
                 return (
                   <>
-                    <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8">
+                    <div className="flex flex-wrap gap-2">
                       {pagedEpisodes.map((ep) => {
                         const isActive = activeEp?.id === ep.id;
+                        const label = formatEpisodeLabel(ep);
                         return (
                           <button
                             key={ep.id}
                             type="button"
                             onClick={() => setActiveEp(ep)}
-                            className={`flex items-center justify-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold transition ${
+                            className={`inline-flex min-w-[84px] items-center justify-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold whitespace-nowrap transition ${
                               isActive
                                 ? "bg-rose-500 text-white shadow shadow-rose-500/20"
                                 : "bg-[#1b222c] text-gray-200 hover:bg-white/10"
                             }`}
                           >
                             {isActive && <Play className="h-3 w-3 shrink-0 fill-current" />}
-                            <span className="truncate" title={formatEpisodeLabel(ep)}>{formatEpisodeLabel(ep)}</span>
+                            <span>{label}</span>
                           </button>
                         );
                       })}
