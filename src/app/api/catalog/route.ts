@@ -256,7 +256,7 @@ export async function PUT(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { action } = body as { action?: "update_series" | "update_episode" };
+    const { action } = body as { action?: "update_series" | "update_episode" | "reorder_episodes" };
     const catalog = await readCatalog();
     const now = new Date().toISOString();
 
@@ -315,6 +315,37 @@ export async function PUT(req: NextRequest) {
         updatedAt: now,
       };
 
+      await writeCatalog(catalog);
+      return NextResponse.json({ ok: true, series: catalog });
+    }
+
+    if (action === "reorder_episodes") {
+      const { seriesId, episodeIds } = body as {
+        seriesId: string;
+        episodeIds: string[];
+      };
+      const idx = catalog.findIndex((s) => s.id === seriesId);
+      if (idx === -1) {
+        return NextResponse.json({ error: "Không tìm thấy phim" }, { status: 404 });
+      }
+      if (!Array.isArray(episodeIds) || episodeIds.length === 0) {
+        return NextResponse.json({ error: "Danh sách tập không hợp lệ" }, { status: 400 });
+      }
+      const epMap = new Map(catalog[idx].episodes.map((ep) => [ep.id, ep]));
+      const reordered: Episode[] = [];
+      for (const id of episodeIds) {
+        const found = epMap.get(id);
+        if (found) {
+          reordered.push(found);
+          epMap.delete(id);
+        }
+      }
+      for (const rest of epMap.values()) {
+        reordered.push(rest);
+      }
+      catalog[idx].episodes = reordered;
+      catalog[idx].latestEpisodeLabel = getLatestEpLabel(reordered);
+      catalog[idx].updatedAt = now;
       await writeCatalog(catalog);
       return NextResponse.json({ ok: true, series: catalog });
     }

@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { CommentRecord, Series } from "@/types/video";
+import { CommentRecord, Episode, Series } from "@/types/video";
 import Navbar from "./Navbar";
 
 function formatRelativeTime(iso: string): string {
@@ -117,6 +117,16 @@ export default function WatchClient({
       setEpPage(Math.floor(idx / EPISODES_PER_PAGE) + 1);
     }
   }, [activeEp, filteredEpisodes]);
+
+  function formatEpisodeLabel(ep: Episode): string {
+    if (series.status === "Hoàn thành" && episodes.length === 1) return "Full";
+    const base = `Tập ${ep.episodeNumber}`;
+    const t = (ep.title || "").trim();
+    if (t && t !== base) {
+      return t.toLowerCase().startsWith(base.toLowerCase()) ? t : `${base} • ${t}`;
+    }
+    return base;
+  }
 
   function handlePrev() {
     if (activeIndex >= 0 && activeIndex < episodes.length - 1) {
@@ -333,8 +343,8 @@ export default function WatchClient({
                                 : "bg-[#1b222c] text-gray-200 hover:bg-white/10"
                             }`}
                           >
-                            {isActive && <Play className="h-3 w-3 fill-current" />}
-                            <span>{series.status === "Hoàn thành" && episodes.length === 1 ? "Full" : `Tập ${ep.episodeNumber}`}</span>
+                            {isActive && <Play className="h-3 w-3 shrink-0 fill-current" />}
+                            <span className="truncate" title={formatEpisodeLabel(ep)}>{formatEpisodeLabel(ep)}</span>
                           </button>
                         );
                       })}

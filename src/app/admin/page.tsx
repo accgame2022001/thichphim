@@ -9,6 +9,7 @@ import {
   FileSpreadsheet,
   Film,
   FolderPlus,
+  GripVertical,
   Layers,
   Link as LinkIcon,
   Lock,
@@ -128,6 +129,8 @@ export default function AdminPage() {
   const [editingSeries, setEditingSeries] = useState<Series | null>(null);
   const [managingEpisodesSeriesId, setManagingEpisodesSeriesId] = useState<string | null>(null);
   const [episodeSearch, setEpisodeSearch] = useState("");
+  const [draggingEpId, setDraggingEpId] = useState<string | null>(null);
+  const [dragOverEpId, setDragOverEpId] = useState<string | null>(null);
   const [editingEpisode, setEditingEpisode] = useState<{
     seriesId: string;
     ep: Episode;
@@ -552,6 +555,52 @@ export default function AdminPage() {
     setCatalog(data.series || []);
     setEditingEpisode(null);
     setStatusMsg("Đã cập nhật tập phim!");
+  }
+
+  async function handleReorderEpisode(
+    seriesId: string,
+    fromEpId: string,
+    toEpId: string
+  ) {
+    if (!fromEpId || !toEpId || fromEpId === toEpId) return;
+    const targetSeries = catalog.find((s) => s.id === seriesId);
+    if (!targetSeries) return;
+
+    const list = [...targetSeries.episodes];
+    const fromIdx = list.findIndex((e) => e.id === fromEpId);
+    const toIdx = list.findIndex((e) => e.id === toEpId);
+    if (fromIdx === -1 || toIdx === -1) return;
+
+    const [moved] = list.splice(fromIdx, 1);
+    list.splice(toIdx, 0, moved);
+    const episodeIds = list.map((e) => e.id);
+
+    // Optimistic update
+    setCatalog((prev) =>
+      prev.map((s) => (s.id === seriesId ? { ...s, episodes: list } : s))
+    );
+
+    clearAlerts();
+    try {
+      const res = await fetch("/api/catalog", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-password": adminPassword,
+        },
+        body: JSON.stringify({
+          action: "reorder_episodes",
+          seriesId,
+          episodeIds,
+        }),
+      });
+      const data = await safeJson(res);
+      if (!res.ok) throw new Error(data.error || "Lưu thứ tự tập thất bại");
+      if (Array.isArray(data.series)) setCatalog(data.series);
+      setStatusMsg("Đã cập nhật vị trí tập phim!");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Lỗi đổi vị trí tập");
+    }
   }
 
   async function handleDeleteEpisode(seriesId: string, episodeId: string) {
@@ -1621,14 +1670,45 @@ export default function AdminPage() {
                                   {visibleEps.map((ep) => (
                                     <div
                                       key={ep.id}
-                                      className="flex flex-col justify-between gap-1.5 rounded-xl border border-white/5 bg-[#0b0e13] px-3 py-2 text-xs transition hover:border-white/15"
+                                      draggable
+                                      onDragStart={() => setDraggingEpId(ep.id)}
+                                      onDragOver={(e) => {
+                                        e.preventDefault();
+                                        if (dragOverEpId !== ep.id) setDragOverEpId(ep.id);
+                                      }}
+                                      onDragLeave={() => {
+                                        if (dragOverEpId === ep.id) setDragOverEpId(null);
+                                      }}
+                                      onDrop={(e) => {
+                                        e.preventDefault();
+                                        const fromId = draggingEpId;
+                                        setDraggingEpId(null);
+                                        setDragOverEpId(null);
+                                        if (fromId && fromId !== ep.id) {
+                                          handleReorderEpisode(s.id, fromId, ep.id);
+                                        }
+                                      }}
+                                      onDragEnd={() => {
+                                        setDraggingEpId(null);
+                                        setDragOverEpId(null);
+                                      }}
+                                      className={`flex cursor-grab flex-col justify-between gap-1.5 rounded-xl border bg-[#0b0e13] px-3 py-2 text-xs transition active:cursor-grabbing ${
+                                        draggingEpId === ep.id
+                                          ? "border-amber-400 opacity-50"
+                                          : dragOverEpId === ep.id
+                                          ? "border-emerald-400 ring-1 ring-emerald-400/50"
+                                          : "border-white/5 hover:border-white/15"
+                                      }`}
                                     >
                                       <div className="flex items-center justify-between gap-2">
-                                        <span className="truncate font-bold text-amber-400">
-                                          Tập {ep.episodeNumber}
-                                          {ep.title && ep.title !== `Tập ${ep.episodeNumber}`
-                                            ? ` • ${ep.title}`
-                                            : ""}
+                                        <span className="flex min-w-0 items-center gap-1 truncate font-bold text-amber-400">
+                                          <GripVertical className="h-3.5 w-3.5 shrink-0 text-gray-500" />
+                                          <span className="truncate">
+                                            Tập {ep.episodeNumber}
+                                            {ep.title && ep.title !== `Tập ${ep.episodeNumber}`
+                                              ? ` • ${ep.title}`
+                                              : ""}
+                                          </span>
                                         </span>
                                         <div className="flex shrink-0 items-center gap-1">
                                           <button
